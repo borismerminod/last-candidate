@@ -1,0 +1,1005 @@
+<title>Last Candidate Manche 4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lilita+One&display=swap">
+<style>
+  /* Layout : une colonne — en-tête + candidats en lice, statut des candidats, arène au-dessus de la lave (canvas), bouton boost tactile, bandeau du boss */
+  :root {
+    --bg: #dfe6f2;
+    --panel: #ffffff;
+    --ink: #1b2140;
+    --muted: #59627f;
+    --line: #c5cee0;
+    --lava-deep: #5a0f0a;
+    --lava: #e0461b;
+    --lava-hot: #ffb020;
+    --metal: #8f9bb4;
+    --metal-dark: #5d6883;
+    --apply: #ffd23f;
+    --apply-deep: #cf9f00;
+    --you: #2f6bff;
+    --kevin: #ff6b3d;
+    --sandrine: #a259e6;
+    --skin: #f1c7a0;
+    --rubber: #1d2033;
+    --ko: #e5484d;
+    --scrim: rgba(20, 26, 50, 0.62);
+    --font-display: "Lilita One", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+    --font-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { background: var(--bg); color: var(--ink); }
+  body { font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+
+  .page {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding-inline: 16px;
+    padding-block: 20px 32px;
+    display: grid;
+    gap: 14px;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 12px 24px;
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    margin: 2px 0 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(26px, 5vw, 40px);
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  .counter { display: grid; justify-items: end; gap: 4px; }
+  .counter-num {
+    font-family: var(--font-display);
+    font-size: 40px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .chip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .chip.out { opacity: 0.55; }
+  .chip.out .state { color: var(--ko); }
+  .dot { width: 14px; height: 14px; border-radius: 50%; }
+  .who { min-width: 0; }
+  .who b { display: block; font-size: 15px; }
+  .who span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .state { font-weight: 700; font-size: 13px; text-align: right; }
+
+  #arena {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    max-width: 100%;
+    border-radius: 14px;
+    background: var(--lava-deep);
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .pad { display: none; }
+  .pad button {
+    width: 100%;
+    font: inherit;
+    font-family: var(--font-display);
+    font-size: 22px;
+    padding: 14px 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--apply);
+    color: var(--ink);
+    box-shadow: 0 3px 0 var(--apply-deep);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .pad button:disabled { opacity: 0.5; }
+  @media (pointer: coarse), (max-width: 640px) { .pad { display: block; } }
+
+  .ticker {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--ink);
+    color: #fff;
+    border-radius: 10px;
+    min-height: 46px;
+  }
+  .ticker .tag {
+    flex: none;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--apply);
+    color: var(--ink);
+  }
+  #say { min-width: 0; }
+  #say.fresh { animation: slide 0.35s ease-out; }
+  @keyframes slide { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .help { margin: 0; font-size: 13px; color: var(--muted); }
+  .help kbd {
+    font-family: var(--font-body);
+    font-size: 12px;
+    padding: 1px 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--panel);
+    color: var(--ink);
+  }
+
+  /* Fenêtres */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: var(--scrim);
+    overflow-y: auto;
+  }
+  .card {
+    width: min(480px, 100%);
+    background: var(--panel);
+    color: var(--ink);
+    border-radius: 14px;
+    padding: 22px 22px 20px;
+    display: grid;
+    gap: 14px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.3);
+  }
+  .card .tag {
+    justify-self: start;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--apply);
+  }
+  .card h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 28px;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .card p { margin: 0; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; }
+  .meta span { font-size: 13px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+  .rules { padding: 12px 14px; border-radius: 10px; background: var(--bg); display: grid; gap: 6px; font-size: 14px; }
+  .rules b { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .contract {
+    display: grid;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 2px dashed var(--ink);
+    border-radius: 10px;
+    font-size: 14px;
+  }
+  .contract strong { font-family: var(--font-display); font-weight: 400; font-size: 18px; }
+
+  .go {
+    font: inherit;
+    font-family: var(--font-display);
+    font-size: 20px;
+    letter-spacing: 0.02em;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--apply);
+    color: var(--ink);
+    box-shadow: 0 4px 0 var(--apply-deep);
+    cursor: pointer;
+  }
+  .go:hover { filter: brightness(1.05); }
+  .go:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--apply-deep); }
+  .go:focus-visible { outline: 3px solid var(--you); outline-offset: 3px; }
+
+  .ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .ranking li {
+    display: grid;
+    grid-template-columns: 28px 14px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .ranking li.win { background: var(--apply); }
+  .ranking .pos { font-family: var(--font-display); font-size: 20px; text-align: center; }
+  .ranking .state { font-size: 13px; }
+
+  @media (max-width: 560px) {
+    .who span { display: none; }
+    .chip { padding: 8px; gap: 8px; }
+    .counter-num { font-size: 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #say.fresh { animation: none; }
+  }
+</style>
+
+<div class="page">
+  <header>
+    <div>
+      <div class="eyebrow">The Last Candidate · maquette 2D</div>
+      <h1>Manche 4 · L'entretien avec le boss</h1>
+    </div>
+    <div class="counter">
+      <div class="eyebrow">Candidats en lice</div>
+      <div class="counter-num" id="alive">3</div>
+    </div>
+  </header>
+
+  <section class="board" id="board" aria-label="Statut des candidats"></section>
+
+  <canvas id="arena" aria-label="Plateforme circulaire au-dessus de la lave, vue de dessus : pousse les autres auto-tamponneuses dans la lave"></canvas>
+
+  <div class="pad"><button type="button" id="padBoost">Boost</button></div>
+
+  <div class="ticker" role="status" aria-live="polite">
+    <span class="tag">Le boss</span>
+    <span id="say">Trois candidats, un seul poste. Je n'ai que dix minutes, alors faisons simple.</span>
+  </div>
+
+  <p class="help">
+    Conduire : <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> (<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>), ou maintiens le clic / le doigt sur l'arène.
+    Boost : <kbd>Espace</kbd>. <kbd>Échap</kbd> met en pause.
+  </p>
+</div>
+
+<div class="overlay" id="intro">
+  <div class="card" role="dialog" aria-labelledby="introTitle">
+    <span class="tag">Convocation finale</span>
+    <h2 id="introTitle">Entretien avec le boss</h2>
+    <div class="meta">
+      <span>Dernière étape</span><span>Auto-tamponneuses fournies</span><span>Lave non négociable</span>
+    </div>
+    <p>Le boss a une méthode de sélection très personnelle : les trois derniers candidats montent sur une plateforme au-dessus de la lave. Celui qui reste dessus signe le contrat.</p>
+    <div class="rules">
+      <b>Règles de la manche</b>
+      <span>Percute Kevin et Sandrine pour les pousser hors de la plateforme. Si tu sors du cercle, tu tombes dans la lave et tu es éliminé·e.</span>
+      <span>Le boost (<strong>Espace</strong>) te propulse et rend ton choc plus violent. Il se recharge en 2 secondes.</span>
+      <span>Au bout de 15 secondes, la plateforme commence à rétrécir. Le dernier candidat debout décroche le poste.</span>
+    </div>
+    <button class="go" id="startBtn" type="button">Monter dans l'auto-tamponneuse</button>
+  </div>
+</div>
+
+<div class="overlay" id="results" hidden>
+  <div class="card" role="dialog" aria-labelledby="resTitle">
+    <span class="tag">Décision du boss</span>
+    <h2 id="resTitle"></h2>
+    <p id="resText"></p>
+    <div class="contract" id="contract" hidden>
+      <span class="eyebrow">Contrat de travail</span>
+      <strong>Chief Happiness Synergy Officer (H/F/X)</strong>
+      <span>CDI · Période d'essai : 14 ans · Signé au-dessus de la lave</span>
+    </div>
+    <ol class="ranking" id="ranking"></ol>
+    <button class="go" id="againBtn" type="button">Rejouer la manche</button>
+  </div>
+</div>
+
+<div class="overlay" id="pause" hidden>
+  <div class="card" role="dialog" aria-labelledby="pauseTitle">
+    <span class="tag">Pause</span>
+    <h2 id="pauseTitle">Le boss prend un appel</h2>
+    <p>La lave reste chaude. La partie reprendra là où tu l'as laissée.</p>
+    <button class="go" id="resumeBtn" type="button">Reprendre</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- Réglages ----------
+  const CONFIG = {
+    countdown: 3,
+    radius: 260,         // rayon initial de la plateforme
+    minRadius: 105,      // rayon minimal après rétrécissement
+    shrinkStart: 15,     // début du rétrécissement (s)
+    shrinkRate: 6,       // vitesse de rétrécissement (px/s)
+    boostCooldown: 2.0,  // recharge du boost (s)
+    boostImpulse: 340,
+    restitution: 0.6,
+    bumpBonus: 40,       // poussée supplémentaire à chaque choc (rend les chocs plus « cartoon »)
+  };
+
+  const W = 960, H = 600, CX = W / 2, CY = H / 2;
+  const CAR_R = 24, DRAG = 2.0;
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const C = {
+    lavaDeep: css("--lava-deep"), lava: css("--lava"), lavaHot: css("--lava-hot"),
+    metal: css("--metal"), metalDark: css("--metal-dark"), apply: css("--apply"), ink: css("--ink"),
+    skin: css("--skin"), rubber: css("--rubber"), ko: css("--ko"),
+  };
+  const FONT_DISPLAY = css("--font-display");
+  const FONT_BODY = css("--font-body");
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const len = (x, y) => Math.hypot(x, y);
+  const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+  // ---------- Candidats ----------
+  const cars = [
+    { id: "you", name: "Toi", role: "Candidat·e", color: css("--you"), hair: "#3a2a22", human: true, acc: 430 },
+    {
+      id: "kevin", name: "Kevin", role: "Stagiaire ultra-motivé", color: css("--kevin"), hair: "#d9a227",
+      acc: 420, margin: 38, aggro: 0.9, confusion: 0.25,
+    },
+    {
+      id: "sandrine", name: "Sandrine", role: "Senior, 20 ans d'XP", color: css("--sandrine"), hair: "#6b3b2a",
+      acc: 400, margin: 62, aggro: 0.55, confusion: 0.1,
+    },
+  ];
+  const player = cars[0];
+
+  const OUT_LINES = {
+    you: ["Tu as été remercié·e. Par la lave.", "Tu quittes l'entreprise par la sortie la plus chaude."],
+    kevin: ["Kevin a été remercié. Il a déjà mis « Open to work » sur son profil.", "Kevin tombe dans la lave avec beaucoup de motivation."],
+    sandrine: ["Sandrine est remerciée. « Surqualifiée pour la lave », dit le boss.", "Sandrine tombe. Vingt ans d'expérience, et pas de ceinture."],
+  };
+
+  // ---------- État ----------
+  let phase = "intro";     // intro | countdown | playing | paused | over
+  let pausedFrom = null;
+  let gameT = 0, realT = 0, cd = 0;
+  let R = CONFIG.radius;
+  let shrinkWarned = false;
+  let endAt = null;
+  let outCount = 0;
+  const particles = [];
+  const held = new Set();
+  const pointer = { active: false, x: 0, y: 0, id: null };
+  let boostQueued = false;
+
+  // ---------- DOM ----------
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("arena");
+  const ctx = canvas.getContext("2d");
+  const sayEl = $("say");
+
+  $("board").innerHTML = cars.map((c) => `
+    <div class="chip" id="chip-${c.id}">
+      <span class="dot" style="background:${c.color}"></span>
+      <span class="who"><b>${c.name}</b><span>${c.role}</span></span>
+      <span class="state" id="state-${c.id}">En lice</span>
+    </div>`).join("");
+
+  function say(text) {
+    sayEl.textContent = text;
+    sayEl.classList.remove("fresh");
+    void sayEl.offsetWidth;
+    sayEl.classList.add("fresh");
+  }
+
+  function updateHud() {
+    for (const c of cars) {
+      $("state-" + c.id).textContent = c.out ? "Éliminé·e" : "En lice";
+      $("chip-" + c.id).classList.toggle("out", !!c.out);
+    }
+    $("alive").textContent = cars.filter((c) => !c.out).length;
+    $("padBoost").disabled = player.out || player.boostCd > 0;
+  }
+
+  // ---------- Partie ----------
+  function resetGame() {
+    cars.forEach((c, i) => {
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+      c.x = CX + Math.cos(a) * 120;
+      c.y = CY + Math.sin(a) * 120;
+      c.vx = 0; c.vy = 0;
+      c.heading = a + Math.PI;
+      c.boostCd = 1.5; c.boostT = 0;
+      c.falling = false; c.fallT = 0; c.out = false; c.outAt = 0; c.outOrder = 0;
+      c.target = null; c.retarget = 0; c.confusedT = 0; c.confusedDir = 0; c.lastHitBy = null;
+    });
+    R = CONFIG.radius;
+    gameT = 0; shrinkWarned = false; endAt = null; outCount = 0;
+    particles.length = 0;
+    held.clear(); pointer.active = false; boostQueued = false;
+    updateHud();
+  }
+
+  function startCountdown() {
+    $("intro").hidden = true;
+    $("results").hidden = true;
+    resetGame();
+    phase = "countdown";
+    cd = CONFIG.countdown;
+    say("Attachez vos ceintures. Enfin, si vous en avez.");
+  }
+
+  function tryBoost(c, dirX, dirY) {
+    if (c.boostCd > 0 || c.falling || c.out) return;
+    let l = len(dirX, dirY);
+    if (l < 0.01) { dirX = Math.cos(c.heading); dirY = Math.sin(c.heading); l = 1; }
+    c.vx += (dirX / l) * CONFIG.boostImpulse;
+    c.vy += (dirY / l) * CONFIG.boostImpulse;
+    c.heading = Math.atan2(dirY, dirX);
+    c.boostCd = CONFIG.boostCooldown;
+    c.boostT = 0.35;
+  }
+
+  function playerInput() {
+    const has = (...k) => k.some((x) => held.has(x));
+    let dx = (has("ArrowRight", "KeyD") ? 1 : 0) - (has("ArrowLeft", "KeyA") ? 1 : 0);
+    let dy = (has("ArrowDown", "KeyS") ? 1 : 0) - (has("ArrowUp", "KeyW") ? 1 : 0);
+    if (!dx && !dy && pointer.active) {
+      const tx = pointer.x - player.x, ty = pointer.y - player.y;
+      if (len(tx, ty) > 10) { dx = tx; dy = ty; }
+    }
+    return [dx, dy];
+  }
+
+  function botInput(c, dt) {
+    const toC = [CX - c.x, CY - c.y];
+    // position anticipée : la voiture glisse
+    const px = c.x + c.vx * 0.45, py = c.y + c.vy * 0.45;
+    if (len(px - CX, py - CY) > R - c.margin) return { dir: toC, boost: false };
+
+    if (c.confusedT > 0) {
+      c.confusedT -= dt;
+      return { dir: [Math.cos(c.confusedDir), Math.sin(c.confusedDir)], boost: false };
+    }
+    if (Math.random() < c.confusion * dt) {
+      c.confusedT = rand(0.3, 0.6);
+      c.confusedDir = Math.random() * Math.PI * 2;
+    }
+
+    c.retarget -= dt;
+    const foes = cars.filter((o) => o !== c && !o.out && !o.falling);
+    if (!foes.length) return { dir: toC, boost: false };
+    if (c.retarget <= 0 || !foes.includes(c.target)) {
+      c.retarget = rand(1.0, 2.2);
+      // préfère l'adversaire le plus proche, surtout s'il est près du bord
+      c.target = foes.reduce((best, o) => {
+        const score = len(o.x - c.x, o.y - c.y) - len(o.x - CX, o.y - CY) * 0.6 + rand(-40, 40);
+        return !best || score < best.s ? { o, s: score } : best;
+      }, null).o;
+    }
+    const t = c.target;
+    let ox = t.x - CX, oy = t.y - CY;
+    const ol = len(ox, oy) || 1;
+    ox /= ol; oy /= ol;
+
+    // se placer côté centre pour pousser l'adversaire vers l'extérieur
+    const relX = c.x - t.x, relY = c.y - t.y;
+    const outerSide = relX * ox + relY * oy > -10;
+    const stageX = t.x - ox * 70, stageY = t.y - oy * 70;
+    let dir;
+    if (outerSide && len(c.x - stageX, c.y - stageY) > 30) {
+      dir = [stageX - c.x, stageY - c.y];
+    } else {
+      dir = [t.x + ox * 20 - c.x, t.y + oy * 20 - c.y];
+    }
+
+    let boost = false;
+    const dist = len(t.x - c.x, t.y - c.y);
+    if (!outerSide && dist < 150 && c.boostCd <= 0) {
+      const aim = Math.atan2(t.y - c.y, t.x - c.x);
+      const moving = Math.atan2(c.vy, c.vx);
+      if (Math.abs(angDiff(aim, moving)) < 0.5 && Math.random() < c.aggro * dt * 6) boost = true;
+    }
+    return { dir, boost };
+  }
+
+  function update(dt) {
+    gameT += dt;
+    if (gameT > CONFIG.shrinkStart) {
+      if (!shrinkWarned) { shrinkWarned = true; say("Restructuration ! La plateforme rétrécit."); }
+      R = Math.max(CONFIG.minRadius, R - CONFIG.shrinkRate * dt);
+    }
+
+    for (const c of cars) {
+      if (c.out) continue;
+      c.boostCd = Math.max(0, c.boostCd - dt);
+      c.boostT = Math.max(0, c.boostT - dt);
+      if (c.falling) {
+        c.fallT += dt;
+        c.vx *= Math.exp(-3 * dt);
+        c.vy *= Math.exp(-3 * dt);
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        if (c.fallT >= 0.8) eliminate(c);
+        continue;
+      }
+
+      let dir, boost = false;
+      if (c.human) {
+        dir = playerInput();
+        if (boostQueued) { boost = true; boostQueued = false; }
+      } else {
+        ({ dir, boost } = botInput(c, dt));
+      }
+      const l = len(dir[0], dir[1]);
+      if (l > 0.01) {
+        c.vx += (dir[0] / l) * c.acc * dt;
+        c.vy += (dir[1] / l) * c.acc * dt;
+        const want = Math.atan2(dir[1], dir[0]);
+        c.heading += angDiff(want, c.heading) * Math.min(1, dt * 7);
+      }
+      if (boost) tryBoost(c, l > 0.01 ? dir[0] : 0, l > 0.01 ? dir[1] : 0);
+
+      const drag = Math.exp(-DRAG * dt);
+      c.vx *= drag;
+      c.vy *= drag;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+
+      if (c.boostT > 0 && !reduceMotion && Math.random() < 0.8) {
+        particles.push({ x: c.x - Math.cos(c.heading) * 26, y: c.y - Math.sin(c.heading) * 26, vx: -c.vx * 0.2 + rand(-30, 30), vy: -c.vy * 0.2 + rand(-30, 30), t: 0, life: 0.35, color: C.apply, r: rand(3, 6) });
+      }
+    }
+
+    collide();
+
+    for (const c of cars) {
+      if (c.out || c.falling) continue;
+      if (len(c.x - CX, c.y - CY) > R + CAR_R * 0.4) startFall(c);
+    }
+
+    const alive = cars.filter((c) => !c.out && !c.falling);
+    if (alive.length <= 1 && endAt == null) endAt = gameT + 1.6;
+    if (endAt != null && gameT >= endAt && cars.every((c) => !c.falling)) endRound();
+    updateHud();
+  }
+
+  function collide() {
+    for (let i = 0; i < cars.length; i++) {
+      for (let j = i + 1; j < cars.length; j++) {
+        const a = cars[i], b = cars[j];
+        if (a.out || b.out || a.falling || b.falling) continue;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const d = len(dx, dy);
+        if (d === 0 || d >= CAR_R * 2) continue;
+        const nx = dx / d, ny = dy / d;
+        const ma = a.boostT > 0 ? 2.2 : 1, mb = b.boostT > 0 ? 2.2 : 1;
+        const o = CAR_R * 2 - d;
+        a.x -= nx * o * (mb / (ma + mb));
+        a.y -= ny * o * (mb / (ma + mb));
+        b.x += nx * o * (ma / (ma + mb));
+        b.y += ny * o * (ma / (ma + mb));
+        const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+        if (rel < 0) {
+          const jImp = (-(1 + CONFIG.restitution) * rel) / (1 / ma + 1 / mb);
+          const bonusA = CONFIG.bumpBonus / ma, bonusB = CONFIG.bumpBonus / mb;
+          a.vx -= nx * (jImp / ma + bonusA);
+          a.vy -= ny * (jImp / ma + bonusA);
+          b.vx += nx * (jImp / mb + bonusB);
+          b.vy += ny * (jImp / mb + bonusB);
+          a.lastHitBy = b; b.lastHitBy = a;
+          if (!reduceMotion) {
+            const hx = a.x + nx * CAR_R, hy = a.y + ny * CAR_R;
+            const n = Math.min(14, 4 + Math.floor(-rel / 40));
+            for (let k = 0; k < n; k++) {
+              particles.push({ x: hx, y: hy, vx: rand(-160, 160), vy: rand(-160, 160), t: 0, life: 0.3, color: "#ffffff", r: rand(2, 3.5) });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function startFall(c) {
+    c.falling = true;
+    c.fallT = 0;
+    for (let k = 0; k < (reduceMotion ? 0 : 18); k++) {
+      particles.push({ x: c.x, y: c.y, vx: rand(-120, 120), vy: rand(-120, 120), t: 0, life: 0.7, color: pick([C.lavaHot, C.lava, "#ffe08a"]), r: rand(3, 7) });
+    }
+    say(pick(OUT_LINES[c.id]));
+  }
+
+  function eliminate(c) {
+    c.out = true;
+    c.falling = false;
+    c.outAt = gameT;
+    c.outOrder = ++outCount;
+    if (c.human && cars.some((o) => !o.out && !o.falling && o !== c)) {
+      setTimeout(() => { if (phase === "playing") say("Tu regardes la suite depuis la lave. Le boss, lui, prend des notes."); }, 1800);
+    }
+  }
+
+  function endRound() {
+    phase = "over";
+    held.clear();
+    pointer.active = false;
+    const ranked = [...cars].sort((a, b) => {
+      if (!a.out && b.out) return -1;
+      if (a.out && !b.out) return 1;
+      return b.outAt - a.outAt;
+    });
+    const winner = ranked[0].out ? null : ranked[0];
+    const youWin = winner === player;
+
+    let title, text;
+    if (!winner) {
+      title = "Personne n'est retenu";
+      text = "Les derniers candidats sont tombés en même temps. Le boss décide de relancer le recrutement. Et de garder la lave.";
+    } else if (youWin) {
+      title = "Tu décroches le poste !";
+      text = "Tu es le dernier candidat debout. Le boss te tend un contrat encore tiède.";
+    } else {
+      title = `${winner.name} décroche le poste`;
+      text = player.outOrder === 1
+        ? "Tu es tombé·e le premier. Le boss te souhaite « plein de réussite dans tes projets futurs »."
+        : "Tu as tenu jusqu'au duel final. Le boss te propose un stage non rémunéré à la place.";
+    }
+    $("resTitle").textContent = title;
+    $("resText").textContent = text;
+    $("contract").hidden = !youWin;
+
+    $("ranking").innerHTML = ranked.map((c, i) => `
+      <li class="${!c.out ? "win" : ""}">
+        <span class="pos">${i + 1}</span>
+        <span class="dot" style="background:${c.color}"></span>
+        <span class="who"><b>${c.name}</b><span>${c.role}</span></span>
+        <span class="state">${c.out ? `Lave à ${c.outAt.toFixed(1).replace(".", ",")} s` : "Embauché·e"}</span>
+      </li>`).join("");
+    say(winner ? `Bienvenue dans l'équipe, ${winner.human ? "toi" : winner.name}. Les autres, merci d'être venus.` : "Le poste reste à pourvoir.");
+    $("results").hidden = false;
+    $("againBtn").focus();
+  }
+
+  function pauseGame() {
+    if (phase !== "playing" && phase !== "countdown") return;
+    pausedFrom = phase;
+    phase = "paused";
+    held.clear();
+    pointer.active = false;
+    $("pause").hidden = false;
+  }
+
+  function resumeGame() {
+    $("pause").hidden = true;
+    if (phase !== "paused") return;
+    phase = pausedFrom;
+  }
+
+  // ---------- Rendu ----------
+  let scale = 1;
+  const blobs = Array.from({ length: 34 }, () => ({
+    x: Math.random() * W, y: Math.random() * H, r: rand(18, 60), s: rand(0.2, 0.6), p: Math.random() * 10,
+  }));
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.width * (H / W) * dpr));
+    scale = canvas.width / W;
+  }
+
+  function drawLava() {
+    ctx.fillStyle = C.lavaDeep;
+    ctx.fillRect(0, 0, W, H);
+    const t = reduceMotion ? 0 : realT;
+    for (const b of blobs) {
+      const x = b.x + Math.sin(t * b.s + b.p) * 20;
+      const y = b.y + Math.cos(t * b.s * 0.8 + b.p) * 14;
+      const r = b.r * (0.85 + 0.15 * Math.sin(t * 1.3 + b.p));
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, C.lavaHot);
+      g.addColorStop(0.45, C.lava);
+      g.addColorStop(1, "rgba(224,70,27,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // lueur autour de la plateforme
+    const glow = ctx.createRadialGradient(CX, CY, R, CX, CY, R + 60);
+    glow.addColorStop(0, "rgba(255,176,32,0.55)");
+    glow.addColorStop(1, "rgba(255,176,32,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(CX, CY, R + 60, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawPlatform() {
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.arc(CX + 6, CY + 10, R, 0, Math.PI * 2);
+    ctx.fill();
+
+    const g = ctx.createRadialGradient(CX - R * 0.3, CY - R * 0.3, 10, CX, CY, R);
+    g.addColorStop(0, "#b9c3d8");
+    g.addColorStop(1, C.metal);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(CX, CY, R, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(40,50,80,0.18)";
+    ctx.lineWidth = 2;
+    for (let r = 40; r < R - 16; r += 40) {
+      ctx.beginPath();
+      ctx.arc(CX, CY, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // logo au centre
+    ctx.fillStyle = "rgba(40,50,80,0.22)";
+    ctx.font = `28px ${FONT_DISPLAY}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("BOSS", CX, CY);
+
+    // bord à rayures de sécurité
+    const segs = Math.max(24, Math.round(R / 5));
+    const shrinking = gameT > CONFIG.shrinkStart && R > CONFIG.minRadius;
+    const pulse = shrinking && !reduceMotion ? 0.5 + 0.5 * Math.sin(realT * 10) : 0;
+    ctx.lineWidth = 10;
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+      ctx.strokeStyle = i % 2 ? C.ink : pulse > 0.5 ? C.ko : C.apply;
+      ctx.beginPath();
+      ctx.arc(CX, CY, R - 5, a0, a1);
+      ctx.stroke();
+    }
+  }
+
+  function drawCar(c) {
+    if (c.out) return;
+    let s = 1, alpha = 1, spin = 0;
+    if (c.falling) {
+      const k = Math.min(1, c.fallT / 0.8);
+      s = 1 - 0.7 * k;
+      alpha = 1 - k;
+      spin = k * 4;
+    }
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(c.x, c.y);
+
+    if (!c.falling) {
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(4, 7, CAR_R + 4, CAR_R, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.rotate(c.heading + spin);
+    ctx.scale(s, s);
+
+    // pare-chocs en caoutchouc
+    ctx.fillStyle = C.rubber;
+    ctx.beginPath();
+    ctx.roundRect(-28, -24, 56, 48, 22);
+    ctx.fill();
+    // carrosserie
+    ctx.fillStyle = c.falling ? C.ko : c.color;
+    ctx.beginPath();
+    ctx.roundRect(-22, -18, 44, 36, 15);
+    ctx.fill();
+    // capot avant
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.beginPath();
+    ctx.roundRect(6, -12, 12, 24, 6);
+    ctx.fill();
+    // perche arrière
+    ctx.fillStyle = "#16182a";
+    ctx.beginPath();
+    ctx.arc(-16, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    if (c.boostT > 0 && !reduceMotion) {
+      ctx.strokeStyle = C.apply;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++) {
+        const a = rand(0, Math.PI * 2);
+        ctx.moveTo(-16, 0);
+        ctx.lineTo(-16 + Math.cos(a) * 10, Math.sin(a) * 10);
+      }
+      ctx.stroke();
+    }
+    // conducteur
+    ctx.fillStyle = C.skin;
+    ctx.beginPath();
+    ctx.arc(-3, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = c.hair;
+    ctx.beginPath();
+    ctx.arc(-3, 0, 9.5, Math.PI * 0.55, Math.PI * 1.45);
+    ctx.lineTo(-3, 0);
+    ctx.fill();
+    ctx.restore();
+
+    if (c.falling) return;
+
+    // jauge de boost du joueur
+    if (c.human) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, CAR_R + 10, 0, Math.PI * 2);
+      ctx.stroke();
+      const k = 1 - c.boostCd / CONFIG.boostCooldown;
+      ctx.strokeStyle = k >= 1 ? C.apply : "#ffffff";
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, CAR_R + 10, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const label = c.human ? "TOI" : c.name;
+    ctx.font = `bold 12px ${FONT_BODY}`;
+    const tw = ctx.measureText(label).width + 12;
+    const ly = c.y - CAR_R - 22;
+    ctx.fillStyle = c.color;
+    ctx.beginPath();
+    ctx.roundRect(c.x - tw / 2, ly - 9, tw, 18, 9);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, c.x, ly + 0.5);
+  }
+
+  function draw(dt) {
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    drawLava();
+    drawPlatform();
+
+    if (pointer.active && phase === "playing" && !player.out) {
+      ctx.strokeStyle = "rgba(255,255,255,0.7)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pointer.x, pointer.y, 10, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for (const c of cars) if (c.falling) drawCar(c);
+    for (const c of cars) if (!c.falling) drawCar(c);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.t += dt;
+      if (p.t > p.life) { particles.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      ctx.globalAlpha = 1 - p.t / p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (player.out && phase === "playing") {
+      ctx.fillStyle = "rgba(20,26,50,0.7)";
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 150, 16, 300, 34, 17);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `bold 15px ${FONT_BODY}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Éliminé·e : tu regardes la fin du duel", W / 2, 33);
+    }
+
+    if (phase === "countdown") {
+      ctx.fillStyle = "rgba(20,26,50,0.4)";
+      ctx.fillRect(0, 0, W, H);
+      const n = Math.ceil(cd);
+      const frac = cd - Math.floor(cd);
+      const s = reduceMotion ? 1 : 1 + frac * 0.3;
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(s, s);
+      ctx.font = `140px ${FONT_DISPLAY}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = C.ink;
+      ctx.strokeText(String(n), 0, 0);
+      ctx.fillStyle = C.apply;
+      ctx.fillText(String(n), 0, 0);
+      ctx.restore();
+    }
+  }
+
+  // ---------- Boucle ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    if (phase !== "paused") realT += dt;
+    if (phase === "countdown") {
+      cd -= dt;
+      if (cd <= 0) { phase = "playing"; say("Allez-y. Montrez-moi votre esprit d'équipe."); }
+    } else if (phase === "playing") {
+      update(dt);
+    }
+    draw(phase === "paused" ? 0 : dt);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Entrées ----------
+  const GAME_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD", "Space"]);
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Escape") {
+      if (phase === "paused") resumeGame(); else pauseGame();
+      return;
+    }
+    if (!GAME_KEYS.has(e.code) || (phase !== "playing" && phase !== "countdown")) return;
+    e.preventDefault();
+    if (e.code === "Space") { if (!e.repeat && phase === "playing") boostQueued = true; return; }
+    held.add(e.code);
+  });
+  window.addEventListener("keyup", (e) => held.delete(e.code));
+  window.addEventListener("blur", () => { held.clear(); pointer.active = false; });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pauseGame(); });
+
+  function toWorld(e) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * W;
+    pointer.y = ((e.clientY - rect.top) / rect.height) * H;
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    if (phase !== "playing" && phase !== "countdown") return;
+    pointer.active = true;
+    pointer.id = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    toWorld(e);
+  });
+  canvas.addEventListener("pointermove", (e) => { if (pointer.active && e.pointerId === pointer.id) toWorld(e); });
+  const release = (e) => { if (e.pointerId === pointer.id) pointer.active = false; };
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
+
+  $("padBoost").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (phase === "playing") boostQueued = true;
+  });
+
+  $("startBtn").addEventListener("click", startCountdown);
+  $("againBtn").addEventListener("click", startCountdown);
+  $("resumeBtn").addEventListener("click", resumeGame);
+
+  window.addEventListener("resize", resize);
+  resetGame();
+  resize();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+  $("startBtn").focus();
+  requestAnimationFrame(frame);
+})();
+</script>

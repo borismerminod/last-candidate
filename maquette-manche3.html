@@ -1,0 +1,1326 @@
+<title>Last Candidate Manche 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lilita+One&display=swap">
+<style>
+  /* Layout : une colonne — en-tête + chrono, scores, piste de progression, parcours (canvas défilant), commandes tactiles, bandeau du présentateur */
+  :root {
+    --bg: #dfe6f2;
+    --panel: #ffffff;
+    --ink: #1b2140;
+    --muted: #59627f;
+    --line: #c5cee0;
+    --night: #141a33;
+    --block: #26304f;
+    --block-top: #4a5a8c;
+    --legacy: #c9b48a;
+    --apply: #ffd23f;
+    --apply-deep: #cf9f00;
+    --you: #2f6bff;
+    --kevin: #ff6b3d;
+    --sandrine: #a259e6;
+    --hr: #12a39a;
+    --pants: #2b3150;
+    --skin: #f1c7a0;
+    --ok: #1f9d55;
+    --ko: #e5484d;
+    --scrim: rgba(20, 26, 50, 0.62);
+    --font-display: "Lilita One", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+    --font-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { background: var(--bg); color: var(--ink); }
+  body { font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+
+  .page {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding-inline: 16px;
+    padding-block: 20px 32px;
+    display: grid;
+    gap: 14px;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 12px 24px;
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    margin: 2px 0 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(26px, 5vw, 40px);
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  .clock { display: grid; justify-items: end; gap: 4px; min-width: 150px; }
+  .clock-num {
+    font-family: var(--font-display);
+    font-size: 40px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock-num.hurry { color: var(--kevin); }
+  .clock-bar { width: 150px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .clock-bar > i { display: block; height: 100%; width: 100%; background: var(--ink); transform-origin: left; }
+
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .chip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .chip.lead { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .dot { width: 14px; height: 14px; border-radius: 50%; }
+  .who { min-width: 0; }
+  .who b { display: block; font-size: 15px; }
+  .who span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pts { font-family: var(--font-display); font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+
+  /* Piste de progression */
+  .track { position: relative; height: 34px; padding-inline: 8px; }
+  .track-line { position: absolute; left: 8px; right: 8px; top: 15px; height: 4px; border-radius: 2px; background: var(--line); }
+  .track-tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .track-tick::after { content: ""; position: absolute; left: 50%; top: 13px; width: 2px; height: 10px; background: var(--line); }
+  .runner { position: absolute; top: 9px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; border: 2px solid var(--panel); }
+  .runner.me { width: 20px; height: 20px; top: 7px; margin-left: -10px; border-color: var(--ink); z-index: 1; }
+
+  #course {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-width: 100%;
+    border-radius: 14px;
+    background: var(--night);
+    touch-action: none;
+  }
+
+  .pad { display: none; gap: 10px; grid-template-columns: 1fr 1fr 1.4fr; }
+  .pad button {
+    font: inherit;
+    font-family: var(--font-display);
+    font-size: 20px;
+    padding: 14px 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: 0 3px 0 var(--line);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .pad button.jump { background: var(--apply); box-shadow: 0 3px 0 var(--apply-deep); }
+  .pad button.on { transform: translateY(2px); box-shadow: none; }
+  @media (pointer: coarse), (max-width: 640px) { .pad { display: grid; } }
+
+  .ticker {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--ink);
+    color: #fff;
+    border-radius: 10px;
+    min-height: 46px;
+  }
+  .ticker .tag {
+    flex: none;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--apply);
+    color: var(--ink);
+  }
+  #say { min-width: 0; }
+  #say.fresh { animation: slide 0.35s ease-out; }
+  @keyframes slide { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .help { margin: 0; font-size: 13px; color: var(--muted); }
+  .help kbd {
+    font-family: var(--font-body);
+    font-size: 12px;
+    padding: 1px 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--panel);
+    color: var(--ink);
+  }
+
+  /* Fenêtres */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: var(--scrim);
+    overflow-y: auto;
+  }
+  .card {
+    width: min(500px, 100%);
+    background: var(--panel);
+    color: var(--ink);
+    border-radius: 14px;
+    padding: 22px 22px 20px;
+    display: grid;
+    gap: 14px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.3);
+  }
+  .card .tag {
+    justify-self: start;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--apply);
+  }
+  .card h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 28px;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .card p { margin: 0; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; }
+  .meta span { font-size: 13px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+  .legend { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; font-size: 14px; align-items: baseline; }
+  .legend b { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .rules { padding: 12px 14px; border-radius: 10px; background: var(--bg); display: grid; gap: 8px; font-size: 14px; }
+  .rules > b { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .go {
+    font: inherit;
+    font-family: var(--font-display);
+    font-size: 20px;
+    letter-spacing: 0.02em;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--apply);
+    color: var(--ink);
+    box-shadow: 0 4px 0 var(--apply-deep);
+    cursor: pointer;
+  }
+  .go:hover { filter: brightness(1.05); }
+  .go:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--apply-deep); }
+  .go:focus-visible { outline: 3px solid var(--you); outline-offset: 3px; }
+
+  .ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .ranking li {
+    display: grid;
+    grid-template-columns: 28px 14px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .ranking li.win { background: var(--apply); }
+  .ranking .pos { font-family: var(--font-display); font-size: 20px; text-align: center; }
+  .ranking .pts { font-size: 18px; }
+
+  @media (max-width: 560px) {
+    .who span { display: none; }
+    .chip { padding: 8px; gap: 8px; }
+    .pts { font-size: 20px; }
+    .clock { min-width: 0; }
+    .clock-num { font-size: 32px; }
+    .clock-bar { width: 110px; }
+    .track-tick { font-size: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #say.fresh { animation: none; }
+  }
+</style>
+
+<div class="page">
+  <header>
+    <div>
+      <div class="eyebrow">The Last Candidate · maquette 2D</div>
+      <h1>Manche 3 · Le test technique</h1>
+    </div>
+    <div class="clock">
+      <div class="eyebrow">Temps restant</div>
+      <div class="clock-num" id="clock">90</div>
+      <div class="clock-bar"><i id="clockBar"></i></div>
+    </div>
+  </header>
+
+  <section class="board" id="board" aria-label="Position des candidats"></section>
+
+  <div class="track" id="track" aria-hidden="true"><div class="track-line"></div></div>
+
+  <canvas id="course" aria-label="Parcours d'obstacles vu de côté : cours et saute jusqu'à la mise en production"></canvas>
+
+  <div class="pad" aria-label="Commandes tactiles">
+    <button type="button" id="padL" aria-label="Aller à gauche">◀</button>
+    <button type="button" id="padR" aria-label="Aller à droite">▶</button>
+    <button type="button" id="padJ" class="jump">Sauter</button>
+  </div>
+
+  <div class="ticker" role="status" aria-live="polite">
+    <span class="tag">Présentateur</span>
+    <span id="say">Bienvenue au test technique. Aucune ligne de code ne sera demandée. Seulement vos jambes.</span>
+  </div>
+
+  <p class="help">
+    Courir : <kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>D</kbd> (<kbd>A</kbd><kbd>D</kbd> en QWERTY).
+    Sauter : <kbd>Espace</kbd>, <kbd>↑</kbd> ou <kbd>Z</kbd> (<kbd>W</kbd>). Maintiens le saut pour sauter plus haut. <kbd>Échap</kbd> met en pause.
+  </p>
+</div>
+
+<div class="overlay" id="intro">
+  <div class="card" role="dialog" aria-labelledby="introTitle">
+    <span class="tag">Test technique</span>
+    <h2 id="introTitle">Parcours de mise en production</h2>
+    <div class="meta">
+      <span>Durée max : 90 s</span><span>Aucune ligne de code</span><span>Debug à la main</span>
+    </div>
+    <p>Le premier candidat qui met son projet en production remporte la manche. Tomber dans un trou te ramène au dernier checkpoint.</p>
+    <div class="rules">
+      <b>Ce qui t'attend</b>
+      <div class="legend">
+        <b>Code legacy</b><span>Plateformes beiges qui s'effondrent juste après ton passage. Ne t'arrête pas dessus.</span>
+        <b>Bugs</b><span>Insectes qui patrouillent et tickets urgents qui roulent vers toi. Saute par-dessus.</span>
+        <b>Deadlines</b><span>Des calendriers tombent du plafond. Une ombre rouge prévient de leur chute.</span>
+        <b>Production</b><span>Tout à la fois, jusqu'à la ligne d'arrivée.</span>
+      </div>
+    </div>
+    <button class="go" id="startBtn" type="button">Lancer le test</button>
+  </div>
+</div>
+
+<div class="overlay" id="results" hidden>
+  <div class="card" role="dialog" aria-labelledby="resTitle">
+    <span class="tag">Résultat du test technique</span>
+    <h2 id="resTitle"></h2>
+    <p id="resText"></p>
+    <ol class="ranking" id="ranking"></ol>
+    <button class="go" id="againBtn" type="button">Rejouer la manche</button>
+  </div>
+</div>
+
+<div class="overlay" id="pause" hidden>
+  <div class="card" role="dialog" aria-labelledby="pauseTitle">
+    <span class="tag">Pause</span>
+    <h2 id="pauseTitle">Le serveur de test redémarre</h2>
+    <p>La course reprendra là où tu l'as laissée.</p>
+    <button class="go" id="resumeBtn" type="button">Reprendre</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- Réglages ----------
+  const CONFIG = {
+    timeLimit: 90,      // durée maximale de la manche (s)
+    countdown: 3,
+    respawnDelay: 1.0,  // délai avant réapparition au checkpoint (s)
+    crumbleDelay: 0.5,  // temps avant qu'une plateforme legacy s'effondre (s)
+    crumbleBack: 1.6,   // temps avant qu'elle réapparaisse (s)
+  };
+
+  const W = 960, H = 540;
+  const LEVEL_W = 6300, FINISH_X = 5950;
+  const PW = 24, PH = 40;
+  const GRAV = 1800, JUMP_V = 620, MAX_FALL = 1100;
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const C = {
+    night: css("--night"), block: css("--block"), blockTop: css("--block-top"), legacy: css("--legacy"),
+    apply: css("--apply"), ink: css("--ink"), skin: css("--skin"), pants: css("--pants"),
+    ok: css("--ok"), ko: css("--ko"), hr: css("--hr"), panel: css("--panel"),
+  };
+  const CODE_COLORS = [css("--you"), css("--kevin"), css("--sandrine"), css("--hr"), "#c5cee0"];
+  const FONT_DISPLAY = css("--font-display");
+  const FONT_BODY = css("--font-body");
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const approach = (v, t, d) => (v < t ? Math.min(v + d, t) : Math.max(v - d, t));
+  const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  // ---------- Niveau ----------
+  const solids = [];
+  const crumbles = [];
+  function decorate(s) {
+    s.deco = [];
+    for (let y = s.y + 18; y < Math.min(s.y + s.h, H) - 6; y += 16) {
+      let x = s.x + 10 + Math.floor(Math.random() * 3) * 12;
+      while (x < s.x + s.w - 30) {
+        const w = rand(14, 60);
+        if (x + w > s.x + s.w - 10) break;
+        s.deco.push({ x, y, w, color: pick(CODE_COLORS) });
+        x += w + rand(6, 14);
+        if (Math.random() < 0.25) break;
+      }
+    }
+  }
+  function ground(x1, x2, y) { const s = { x: x1, y, w: x2 - x1, h: H + 200 - y, kind: "ground" }; decorate(s); solids.push(s); }
+  function plat(x1, x2, y) { const s = { x: x1, y, w: x2 - x1, h: 22, kind: "plat" }; decorate(s); solids.push(s); }
+  function crumble(x, y, w = 130) { crumbles.push({ x, y, w, h: 22, kind: "crumble", state: "solid", t: 0 }); }
+
+  // Onboarding
+  ground(0, 600, 460);
+  // Code legacy
+  crumble(690, 440); crumble(910, 410); crumble(1130, 440); crumble(1350, 400);
+  // Bugs
+  ground(1570, 2050, 460);
+  ground(2140, 2360, 400);
+  ground(2450, 2700, 340);
+  ground(2790, 3350, 420);
+  // Deadlines
+  ground(3440, 3900, 460);
+  plat(3990, 4110, 420); plat(4200, 4320, 380); plat(4410, 4530, 420); plat(4620, 4740, 370);
+  // Production
+  ground(4830, 5300, 440);
+  crumble(5390, 410); crumble(5610, 370);
+  ground(5830, LEVEL_W, 330);
+
+  const SECTIONS = [
+    { x: 0, name: "Onboarding" },
+    { x: 620, sign: 520, name: "Code legacy", line: "Code legacy : les plateformes s'effondrent. Ne t'arrête pas dessus." },
+    { x: 1570, sign: 1600, name: "Bugs", line: "Attention aux bugs. Eux aussi, ils bougent." },
+    { x: 3420, sign: 3450, name: "Deadlines", line: "Les deadlines tombent du ciel. Surveille les ombres rouges." },
+    { x: 4800, sign: 4850, name: "Production", line: "Dernière ligne droite : la mise en production. Tout peut casser." },
+  ];
+  const CHECKPOINTS = [
+    { x: 80, y: 460 }, { x: 1600, y: 460 }, { x: 2820, y: 420 }, { x: 3470, y: 460 }, { x: 4860, y: 440 },
+  ];
+
+  const walkers = [
+    { x1: 1720, x2: 2010, top: 460, x: 1800, dir: 1, speed: 70 },
+    { x1: 2480, x2: 2670, top: 340, x: 2600, dir: -1, speed: 60 },
+  ];
+  const rollerSpawns = [
+    { x: 3320, x1: 2790, top: 420, every: 2.4, next: 0.5 },
+    { x: 5270, x1: 4830, top: 440, every: 2.2, next: 1.0 },
+  ];
+  const droppers = [
+    { id: 0, x: 3560, top: 460, period: 3.0, offset: 0.0 },
+    { id: 1, x: 3700, top: 460, period: 3.0, offset: 1.0 },
+    { id: 2, x: 3840, top: 460, period: 3.0, offset: 2.0 },
+    { id: 3, x: 4260, top: 380, period: 3.2, offset: 0.6 },
+    { id: 4, x: 5060, top: 440, period: 2.6, offset: 0.3 },
+  ];
+  const DROP = 46, WARN = 0.9;
+  let rollers = [];
+
+  // ---------- Candidats ----------
+  const cands = [
+    {
+      id: "you", name: "Toi", role: "Candidat·e", color: css("--you"), hair: "#3a2a22", human: true, speed: 260, startX: 80,
+      deathLines: ["Rollback ! Retour au dernier commit.", "Tu es tombé·e dans la dette technique.", "Chute en prod simulée. Retour au checkpoint."],
+    },
+    {
+      id: "kevin", name: "Kevin", role: "Stagiaire ultra-motivé", color: css("--kevin"), hair: "#d9a227", speed: 250, startX: 40,
+      lateJump: 0.12, reckless: 0.45,
+      deathLines: ["Kevin a marché sur du code legacy. Rollback.", "Kevin a sauté avant de lire la doc.", "Kevin a poussé en prod un vendredi. Chute."],
+    },
+    {
+      id: "sandrine", name: "Sandrine", role: "Senior, 20 ans d'XP", color: css("--sandrine"), hair: "#6b3b2a", speed: 236, startX: 120,
+      lateJump: 0.05, reckless: 0.1,
+      deathLines: ["Sandrine est tombée dans un trou de la doc.", "Sandrine : « Ça marchait en 2009. » Chute."],
+    },
+  ];
+  const player = cands[0];
+
+  // ---------- État ----------
+  let phase = "intro";      // intro | countdown | playing | paused | over
+  let pausedFrom = null;
+  let gameT = 0, realT = 0, cd = 0;
+  let camX = 0;
+  let finishCount = 0;
+  let endAt = null;
+  let warned = false;
+  let playerSection = 0;
+  const floats = [];
+  const held = new Set();
+  const pad = { left: false, right: false, jump: false };
+  let jumpBuffer = 0;
+
+  // ---------- DOM ----------
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("course");
+  const ctx = canvas.getContext("2d");
+  const sayEl = $("say");
+
+  $("board").innerHTML = cands.map((c) => `
+    <div class="chip" id="chip-${c.id}">
+      <span class="dot" style="background:${c.color}"></span>
+      <span class="who"><b>${c.name}</b><span>${c.role}</span></span>
+      <span class="pts" id="pts-${c.id}">0 %</span>
+    </div>`).join("");
+
+  const track = $("track");
+  const pct = (x) => clamp(x / FINISH_X, 0, 1) * 100;
+  track.insertAdjacentHTML("beforeend",
+    SECTIONS.slice(1).map((s) => `<span class="track-tick" style="left:calc(8px + (100% - 16px) * ${pct(s.x) / 100})">${s.name}</span>`).join("") +
+    `<span class="track-tick" style="left:calc(100% - 8px)">Prod</span>` +
+    cands.slice().reverse().map((c) => `<span class="runner${c.human ? " me" : ""}" id="run-${c.id}" style="background:${c.color}"></span>`).join(""));
+
+  function say(text) {
+    sayEl.textContent = text;
+    sayEl.classList.remove("fresh");
+    void sayEl.offsetWidth;
+    sayEl.classList.add("fresh");
+  }
+
+  const placeLabel = (n) => (n === 1 ? "1er" : `${n}e`);
+
+  function updateHud() {
+    const order = standings();
+    for (const c of cands) {
+      $("pts-" + c.id).textContent = c.finished ? placeLabel(c.place) : `${Math.floor(pct(c.maxX))} %`;
+      $("chip-" + c.id).classList.toggle("lead", order[0] === c && c.maxX > 200);
+      $("run-" + c.id).style.left = `calc(8px + (100% - 16px) * ${pct(c.finished ? FINISH_X : c.x) / 100})`;
+    }
+    const left = Math.max(0, CONFIG.timeLimit - gameT);
+    const clock = $("clock");
+    clock.textContent = Math.ceil(left);
+    clock.classList.toggle("hurry", left <= 10 && phase === "playing");
+    $("clockBar").style.transform = `scaleX(${left / CONFIG.timeLimit})`;
+  }
+
+  function standings() {
+    return [...cands].sort((a, b) => {
+      if (a.finished && b.finished) return a.finishT - b.finishT;
+      if (a.finished) return -1;
+      if (b.finished) return 1;
+      return b.maxX - a.maxX;
+    });
+  }
+
+  // ---------- Collisions ----------
+  function activeSolids() {
+    const out = solids.slice();
+    for (const c of crumbles) if (c.state !== "gone") out.push(c);
+    return out;
+  }
+  function pointSolid(px, py, list) {
+    for (const s of list) if (px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h) return true;
+    return false;
+  }
+
+  // ---------- Dangers ----------
+  function dropperState(d) {
+    const fallTime = Math.sqrt((2 * (d.top - DROP + 60)) / GRAV);
+    const local = (gameT + d.offset) % d.period;
+    const cycle = Math.floor((gameT + d.offset) / d.period);
+    if (local < WARN) return { state: "warn", k: local / WARN, cycle };
+    const ft = local - WARN;
+    if (ft < fallTime) return { state: "fall", y: -60 + 0.5 * GRAV * ft * ft, cycle };
+    if (ft < fallTime + 0.45) return { state: "rest", y: d.top - DROP, cycle };
+    return { state: "idle", cycle };
+  }
+
+  function movingHazards() {
+    const list = [];
+    for (const w of walkers) list.push({ x: w.x, y: w.top - 22, w: w.w || 32, h: 22, vx: w.dir * w.speed, kind: "bug" });
+    for (const r of rollers) list.push({ x: r.x, y: r.y, w: r.w, h: r.h, vx: r.vx, kind: "bug" });
+    return list;
+  }
+
+  function updateHazards(dt) {
+    for (const w of walkers) {
+      w.x += w.dir * w.speed * dt;
+      const ww = w.w || 32;
+      if (w.x < w.x1) { w.x = w.x1; w.dir = 1; }
+      if (w.x + ww > w.x2) { w.x = w.x2 - ww; w.dir = -1; }
+    }
+    for (const s of rollerSpawns) {
+      s.next -= dt;
+      if (s.next <= 0) {
+        s.next = s.every;
+        rollers.push({ x: s.x - 28, y: s.top - 28, w: 28, h: 28, vx: -170, vy: 0, x1: s.x1, top: s.top, rot: 0 });
+      }
+    }
+    for (const r of rollers) {
+      r.x += r.vx * dt;
+      r.rot += (r.vx * dt) / 14;
+      if (r.x + r.w < r.x1 || r.vy !== 0) {
+        r.vy += GRAV * dt;
+        r.y += r.vy * dt;
+      }
+    }
+    rollers = rollers.filter((r) => r.y < H + 80);
+
+    for (const c of crumbles) {
+      c.t += dt;
+      if (c.state === "shaking" && c.t >= CONFIG.crumbleDelay) { c.state = "gone"; c.t = 0; }
+      else if (c.state === "gone" && c.t >= CONFIG.crumbleBack) {
+        const blocked = cands.some((k) => !k.dead && overlap({ x: k.x, y: k.y, w: PW, h: PH }, c));
+        if (!blocked) { c.state = "solid"; c.t = 0; }
+      }
+    }
+  }
+
+  // ---------- Candidats : physique ----------
+  function resetCand(c) {
+    c.x = c.startX; c.y = 460 - PH; c.vx = 0; c.vy = 0;
+    c.onGround = true; c.coyote = 0; c.face = 1;
+    c.stun = 0; c.invuln = 0; c.dead = false; c.deadT = 0;
+    c.cp = 0; c.maxX = c.x; c.finished = false; c.finishT = 0; c.place = 0;
+    c.runPhase = 0; c.pendingJump = null; c.decisions = {}; c.jumpHeld = false;
+  }
+
+  function respawn(c) {
+    const cp = CHECKPOINTS[c.cp];
+    c.x = cp.x; c.y = cp.y - PH; c.vx = 0; c.vy = 0;
+    c.dead = false; c.invuln = 1.2; c.stun = 0; c.pendingJump = null;
+  }
+
+  function die(c) {
+    if (c.dead) return;
+    c.dead = true;
+    c.deadT = CONFIG.respawnDelay;
+    floats.push({ x: c.x + PW / 2, y: H - 40, text: "ROLLBACK", color: c.color, t: 0 });
+    if (c.human || Math.random() < 0.6) say(pick(c.deathLines));
+  }
+
+  function hurt(c, srcX, msg) {
+    if (c.invuln > 0 || c.dead || c.finished) return;
+    c.stun = 0.55;
+    c.invuln = 1.3;
+    c.vx = (c.x + PW / 2 < srcX ? -1 : 1) * 230;
+    c.vy = -380;
+    c.onGround = false;
+    c.pendingJump = null;
+    if (c.human) say(msg);
+  }
+
+  function botThink(c, dt, list, hazards) {
+    let move = 1;
+    const front = c.x + PW;
+
+    // prudence face aux deadlines qui tombent
+    for (const d of droppers) {
+      const st = dropperState(d);
+      if (st.state !== "warn" && st.state !== "fall") continue;
+      const under = d.x + DROP / 2 > c.x && d.x - DROP / 2 < front;
+      const dx = d.x - DROP / 2 - front;
+      if (!under && dx >= 0 && dx < 70 && Math.abs(d.top - (c.y + PH)) < 30) {
+        const key = d.id + ":" + st.cycle;
+        if (!(key in c.decisions)) c.decisions[key] = Math.random() > c.reckless;
+        if (c.decisions[key] && c.onGround) move = 0;
+      }
+    }
+    // attendre qu'une plateforme legacy devant soit revenue
+    if (c.onGround && c.groundRef && c.groundRef.kind !== "crumble") {
+      for (const cr of crumbles) {
+        if (cr.x > front && cr.x - front < 160 && cr.state !== "solid") move = 0;
+      }
+    }
+    if (move === 0) { c.pendingJump = null; return { move, jump: false }; }
+
+    let need = false;
+    if (c.onGround) {
+      if (!pointSolid(front + 10, c.y + PH + 6, list)) need = true;
+      if (pointSolid(front + 8, c.y + PH - 12, list)) need = true;
+      for (const hz of hazards) {
+        const dx = hz.x - front;
+        const reach = hz.vx < 0 ? 120 : 75;
+        if (dx > -10 && dx < reach && Math.abs(hz.y + hz.h - (c.y + PH)) < 30) need = true;
+      }
+    }
+    if (need && c.pendingJump == null) {
+      c.pendingJump = Math.random() < c.lateJump ? rand(0.2, 0.32) : rand(0, 0.03);
+    }
+    if (c.pendingJump != null) {
+      c.pendingJump -= dt;
+      if (c.pendingJump <= 0) { c.pendingJump = null; return { move, jump: true }; }
+    }
+    return { move, jump: false };
+  }
+
+  function stepCand(c, dt, list, hazards) {
+    if (c.finished) {
+      c.vx = approach(c.vx, 0, 900 * dt);
+      c.x += c.vx * dt;
+      c.runPhase += Math.abs(c.vx) * dt * 0.05;
+      return;
+    }
+    if (c.dead) {
+      c.deadT -= dt;
+      if (c.deadT <= 0) respawn(c);
+      return;
+    }
+    c.invuln = Math.max(0, c.invuln - dt);
+
+    let move = 0, jump = false, jumpHeld = false;
+    if (c.stun > 0) {
+      c.stun -= dt;
+    } else if (c.human) {
+      const L = held.has("ArrowLeft") || held.has("KeyA") || pad.left;
+      const R = held.has("ArrowRight") || held.has("KeyD") || pad.right;
+      move = (R ? 1 : 0) - (L ? 1 : 0);
+      jumpHeld = held.has("Space") || held.has("ArrowUp") || held.has("KeyW") || pad.jump;
+      jump = jumpBuffer > 0;
+    } else {
+      ({ move, jump } = botThink(c, dt, list, hazards));
+      jumpHeld = true;
+    }
+
+    const acc = c.onGround ? 2200 : 1400;
+    if (c.stun <= 0) c.vx = approach(c.vx, move * c.speed, acc * dt);
+    if (move) c.face = move;
+
+    c.coyote = c.onGround ? 0.09 : c.coyote - dt;
+    if (jump && c.coyote > 0) {
+      c.vy = -JUMP_V;
+      c.coyote = 0;
+      c.onGround = false;
+      if (c.human) jumpBuffer = 0;
+    }
+    if (!jumpHeld && c.vy < -260) c.vy = -260;
+    c.vy = Math.min(c.vy + GRAV * dt, MAX_FALL);
+
+    // axe X
+    c.x += c.vx * dt;
+    for (const s of list) {
+      if (overlap({ x: c.x, y: c.y, w: PW, h: PH }, s)) {
+        if (c.vx > 0) c.x = s.x - PW; else if (c.vx < 0) c.x = s.x + s.w;
+        c.vx = 0;
+      }
+    }
+    c.x = clamp(c.x, 0, LEVEL_W - PW);
+
+    // axe Y
+    c.y += c.vy * dt;
+    c.onGround = false;
+    for (const s of list) {
+      if (overlap({ x: c.x, y: c.y, w: PW, h: PH }, s)) {
+        if (c.vy > 0) {
+          c.y = s.y - PH;
+          c.onGround = true;
+          c.groundRef = s;
+          if (s.kind === "crumble" && s.state === "solid") { s.state = "shaking"; s.t = 0; }
+        } else if (c.vy < 0) {
+          c.y = s.y + s.h;
+        }
+        c.vy = 0;
+      }
+    }
+    if (c.onGround) c.runPhase += Math.abs(c.vx) * dt * 0.05;
+
+    // dangers
+    const box = { x: c.x + 3, y: c.y + 3, w: PW - 6, h: PH - 4 };
+    for (const hz of hazards) if (overlap(box, hz)) hurt(c, hz.x + hz.w / 2, pick(["Un bug t'a percuté. Ticket créé.", "Bug en approche… trop tard. Ticket créé."]));
+    for (const d of droppers) {
+      const st = dropperState(d);
+      if (st.state === "fall" && overlap(box, { x: d.x - DROP / 2, y: st.y, w: DROP, h: DROP })) {
+        hurt(c, d.x, "Une deadline t'est tombée dessus. Elle était pour hier.");
+      }
+    }
+
+    if (c.y > H + 40) die(c);
+
+    c.maxX = Math.max(c.maxX, c.x);
+    for (let i = CHECKPOINTS.length - 1; i > c.cp; i--) {
+      if (c.x >= CHECKPOINTS[i].x && c.onGround) { c.cp = i; break; }
+    }
+    if (c.x + PW >= FINISH_X) finish(c);
+  }
+
+  function finish(c) {
+    c.finished = true;
+    c.finishT = gameT;
+    c.place = ++finishCount;
+    c.maxX = FINISH_X;
+    floats.push({ x: FINISH_X, y: 330 - 80, text: placeLabel(c.place), color: c.color, t: 0, big: true });
+    const time = gameT.toFixed(1).replace(".", ",");
+    say(c.human ? `Mise en production réussie en ${time} s !` : `${c.name} a mis en production en ${time} s.`);
+    const botsDone = cands.filter((k) => !k.human && k.finished).length;
+    if ((c.human || botsDone === 2) && endAt == null) endAt = gameT + 1.4;
+  }
+
+  // ---------- Déroulement ----------
+  function resetGame() {
+    for (const c of cands) resetCand(c);
+    for (const c of crumbles) { c.state = "solid"; c.t = 0; }
+    rollers = [];
+    for (const s of rollerSpawns) s.next = s.every * 0.4;
+    walkers[0].x = 1800; walkers[1].x = 2600;
+    floats.length = 0;
+    gameT = 0; camX = 0; finishCount = 0; endAt = null; warned = false; playerSection = 0;
+    held.clear(); pad.left = pad.right = pad.jump = false; jumpBuffer = 0;
+    updateHud();
+  }
+
+  function startCountdown() {
+    $("intro").hidden = true;
+    $("results").hidden = true;
+    resetGame();
+    phase = "countdown";
+    cd = CONFIG.countdown;
+    say("Les candidats se placent sur la ligne de départ. Le chrono démarre au top.");
+  }
+
+  function update(dt) {
+    gameT += dt;
+    jumpBuffer = Math.max(0, jumpBuffer - dt);
+    updateHazards(dt);
+    const list = activeSolids();
+    const hazards = movingHazards();
+    for (const c of cands) stepCand(c, dt, list, hazards);
+
+    for (let i = SECTIONS.length - 1; i > playerSection; i--) {
+      if (player.x >= SECTIONS[i].x) { playerSection = i; say(SECTIONS[i].line); break; }
+    }
+    if (!warned && CONFIG.timeLimit - gameT <= 15) { warned = true; say("Plus que 15 secondes avant la fin du test !"); }
+    if (gameT >= CONFIG.timeLimit || (endAt != null && gameT >= endAt)) endRound();
+    updateHud();
+  }
+
+  function endRound() {
+    phase = "over";
+    held.clear();
+    gameT = Math.min(gameT, CONFIG.timeLimit);
+    updateHud();
+    const order = standings();
+    const winner = order[0];
+    const youWin = winner.human;
+
+    let title, text;
+    if (youWin) {
+      title = "Tu remportes la manche !";
+      text = `Ton projet est passé en production en ${player.finishT.toFixed(1).replace(".", ",")} s, du premier coup. Personne au service technique n'y croit. Prochaine étape : l'entretien avec le boss.`;
+    } else if (!winner.finished) {
+      title = `${winner.name} remporte la manche`;
+      text = "Personne n'a atteint la production à temps. Le candidat le plus avancé l'emporte. Comme dans la vraie vie.";
+    } else if (player.finished) {
+      title = `${winner.name} remporte la manche`;
+      text = `Tu termines ${placeLabel(player.place)}. Ton code fonctionne, mais « sur ta machine ».`;
+    } else {
+      title = `${winner.name} remporte la manche`;
+      text = `Tu n'as pas atteint la mise en production. Progression : ${Math.floor(pct(player.maxX))} %.`;
+    }
+    $("resTitle").textContent = title;
+    $("resText").textContent = text;
+
+    $("ranking").innerHTML = order.map((c, i) => {
+      const detail = c.finished ? `${c.finishT.toFixed(1).replace(".", ",")} s` : `${Math.floor(pct(c.maxX))} %`;
+      return `<li class="${i === 0 ? "win" : ""}">
+        <span class="pos">${i + 1}</span>
+        <span class="dot" style="background:${c.color}"></span>
+        <span class="who"><b>${c.name}</b><span>${c.role}</span></span>
+        <span class="pts">${detail}</span>
+      </li>`;
+    }).join("");
+    $("results").hidden = false;
+    $("againBtn").focus();
+  }
+
+  function pauseGame() {
+    if (phase !== "playing" && phase !== "countdown") return;
+    pausedFrom = phase;
+    phase = "paused";
+    held.clear();
+    pad.left = pad.right = pad.jump = false;
+    $("pause").hidden = false;
+  }
+
+  function resumeGame() {
+    $("pause").hidden = true;
+    if (phase !== "paused") return;
+    phase = pausedFrom;
+  }
+
+  // ---------- Rendu ----------
+  let scale = 1;
+  const codeBg = [];
+  for (let i = 0; i < 70; i++) {
+    codeBg.push({ x: Math.random() * 1400, y: 20 + Math.floor(Math.random() * 28) * 18, w: rand(30, 200), color: pick(CODE_COLORS) });
+  }
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.width * (H / W) * dpr));
+    scale = canvas.width / W;
+  }
+
+  function drawBackground() {
+    ctx.fillStyle = C.night;
+    ctx.fillRect(0, 0, W, H);
+    const off = (camX * 0.35) % 1400;
+    ctx.globalAlpha = 0.13;
+    ctx.lineCap = "round";
+    ctx.lineWidth = 6;
+    for (const rep of [0, 1400]) {
+      for (const l of codeBg) {
+        const x = l.x - off + rep;
+        if (x > W || x + l.w < 0) continue;
+        ctx.strokeStyle = l.color;
+        ctx.beginPath();
+        ctx.moveTo(x, l.y);
+        ctx.lineTo(x + l.w, l.y);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBlock(s) {
+    const x = s.x - camX;
+    ctx.fillStyle = C.block;
+    ctx.fillRect(x, s.y, s.w, Math.min(s.h, H - s.y + 10));
+    ctx.fillStyle = C.blockTop;
+    ctx.fillRect(x, s.y, s.w, 6);
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    for (const d of s.deco) {
+      ctx.strokeStyle = d.color;
+      ctx.beginPath();
+      ctx.moveTo(d.x - camX, d.y);
+      ctx.lineTo(d.x - camX + d.w, d.y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawCrumble(c) {
+    let x = c.x - camX, y = c.y;
+    if (c.state === "gone") {
+      ctx.strokeStyle = "rgba(255,255,255,0.18)";
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, c.w, c.h);
+      ctx.setLineDash([]);
+      return;
+    }
+    if (c.state === "shaking" && !reduceMotion) { x += rand(-2, 2); y += rand(-1, 2); }
+    ctx.fillStyle = C.legacy;
+    ctx.fillRect(x, y, c.w, c.h);
+    ctx.strokeStyle = "rgba(60,40,20,0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y); ctx.lineTo(x + 38, y + 10); ctx.lineTo(x + 32, y + c.h);
+    ctx.moveTo(x + 90, y); ctx.lineTo(x + 84, y + 12); ctx.lineTo(x + 96, y + c.h);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(60,40,20,0.8)";
+    ctx.font = `bold 11px ${FONT_BODY}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("legacy.php", x + c.w / 2 + 4, y + c.h / 2 + 1);
+    if (c.state === "shaking") {
+      ctx.fillStyle = `rgba(229,72,77,${0.25 + 0.5 * (c.t / CONFIG.crumbleDelay)})`;
+      ctx.fillRect(x, y, c.w, c.h);
+    }
+  }
+
+  function drawSign(x, text) {
+    const sx = x - camX + 30;
+    let top = 460;
+    for (const s of solids) if (x + 30 >= s.x && x + 30 <= s.x + s.w) top = s.y;
+    ctx.fillStyle = "#6b7391";
+    ctx.fillRect(sx - 2, top - 70, 4, 70);
+    ctx.font = `16px ${FONT_DISPLAY}`;
+    const w = ctx.measureText(text.toUpperCase()).width + 20;
+    ctx.fillStyle = C.apply;
+    ctx.fillRect(sx - w / 2, top - 98, w, 30);
+    ctx.fillStyle = C.ink;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text.toUpperCase(), sx, top - 82);
+  }
+
+  function drawWalker(w) {
+    const ww = w.w || 32;
+    const x = w.x - camX, y = w.top - 22;
+    const leg = reduceMotion ? 0 : Math.sin(realT * 18) * 3;
+    ctx.strokeStyle = "#16182a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const lx = x + 8 + i * (ww - 16) / 2;
+      ctx.moveTo(lx, y + 14); ctx.lineTo(lx + (i % 2 ? leg : -leg), y + 22);
+    }
+    ctx.stroke();
+    ctx.fillStyle = C.ko;
+    ctx.beginPath();
+    ctx.ellipse(x + ww / 2, y + 12, ww / 2, 10, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = "#16182a";
+    ctx.beginPath();
+    ctx.arc(x + (w.dir > 0 ? ww : 0), y + 10, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(x + ww / 2 - 1, y + 2, 2, 10);
+    ctx.beginPath();
+    ctx.arc(x + ww / 2 - 7, y + 8, 2.5, 0, Math.PI * 2);
+    ctx.arc(x + ww / 2 + 7, y + 8, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawRoller(r) {
+    const cx = r.x - camX + r.w / 2, cy = r.y + r.h / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = "#ff6b3d";
+    ctx.beginPath();
+    ctx.arc(0, 0, r.w / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(r.rot);
+    ctx.strokeStyle = "rgba(0,0,0,0.3)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, r.w / 2 - 4, 0.3, 1.4);
+    ctx.arc(0, 0, r.w / 2 - 4, 3.4, 4.5);
+    ctx.stroke();
+    ctx.rotate(-r.rot);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `18px ${FONT_DISPLAY}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("!", 0, 1);
+    ctx.restore();
+  }
+
+  function drawDropper(d) {
+    const st = dropperState(d);
+    const x = d.x - camX;
+    if (x < -60 || x > W + 60) return;
+    if (st.state === "warn" || st.state === "fall") {
+      const k = st.state === "warn" ? st.k : 1;
+      ctx.fillStyle = `rgba(229,72,77,${0.25 + 0.4 * k})`;
+      ctx.beginPath();
+      ctx.ellipse(x, d.top + 2, 10 + 18 * k, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (st.state === "fall" || st.state === "rest") {
+      const y = st.y;
+      ctx.globalAlpha = st.state === "rest" ? 0.6 : 1;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - DROP / 2, y, DROP, DROP);
+      ctx.fillStyle = C.ko;
+      ctx.fillRect(x - DROP / 2, y, DROP, 13);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - 12, y - 4, 4, 9);
+      ctx.fillRect(x + 8, y - 4, 4, 9);
+      ctx.fillStyle = C.ink;
+      ctx.font = `17px ${FONT_DISPLAY}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("J-0", x, y + 30);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawFinish() {
+    const x = FINISH_X - camX;
+    if (x < -300 || x > W + 300) return;
+    const top = 330;
+    for (let i = 0; i < 10; i++) {
+      ctx.fillStyle = i % 2 ? "#ffffff" : C.ink;
+      ctx.fillRect(x - 4, top - 150 + i * 15, 8, 15);
+    }
+    ctx.fillStyle = C.ok;
+    ctx.fillRect(x - 110, top - 190, 220, 40);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `22px ${FONT_DISPLAY}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("MISE EN PROD", x, top - 169);
+
+    // porte du boss (manche 4)
+    const dx = 6150 - camX;
+    ctx.fillStyle = "#7a5a3a";
+    ctx.fillRect(dx - 34, top - 110, 68, 110);
+    ctx.fillStyle = C.apply;
+    ctx.beginPath();
+    ctx.arc(dx + 22, top - 52, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(dx - 30, top - 100, 60, 20);
+    ctx.fillStyle = C.ink;
+    ctx.font = `bold 10px ${FONT_BODY}`;
+    ctx.fillText("BUREAU DU", dx, top - 94);
+    ctx.fillText("BOSS", dx, top - 85);
+
+    // ligne de départ
+    const sx = 170 - camX;
+    if (sx > -20 && sx < W + 20) {
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = i % 2 ? "#ffffff" : C.ink;
+        ctx.fillRect(sx - 3, 460 - 90 + i * 15, 6, 15);
+      }
+    }
+  }
+
+  function drawCand(c) {
+    if (c.dead) return;
+    const x = c.x - camX + PW / 2, y = c.y + PH;
+    if (x < -40 || x > W + 40) return;
+    const blink = c.invuln > 0 && !c.finished && Math.floor(realT * 14) % 2 === 0;
+    ctx.save();
+    ctx.globalAlpha = blink ? 0.35 : c.human ? 1 : 0.92;
+    ctx.translate(x, y);
+    ctx.scale(c.face, 1);
+
+    const moving = Math.abs(c.vx) > 20;
+    const air = !c.onGround && !c.finished;
+    const s = Math.sin(c.runPhase);
+    const legA = air ? 0.7 : moving ? s * 0.8 : 0.05;
+    const legB = air ? -0.4 : moving ? -s * 0.8 : -0.05;
+    const hipY = -15;
+
+    ctx.lineCap = "round";
+    ctx.strokeStyle = C.pants;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(0, hipY); ctx.lineTo(Math.sin(legB) * 15, hipY + Math.cos(legB) * 15);
+    ctx.moveTo(0, hipY); ctx.lineTo(Math.sin(legA) * 15, hipY + Math.cos(legA) * 15);
+    ctx.stroke();
+
+    // bras arrière
+    ctx.strokeStyle = c.color;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(0, -31); ctx.lineTo(Math.sin(-legB * 0.9 + 0.2) * 14, -31 + Math.cos(-legB * 0.9 + 0.2) * 14);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(0,0,0,0.2)";
+    ctx.stroke();
+
+    // buste
+    ctx.fillStyle = c.color;
+    ctx.beginPath();
+    ctx.roundRect(-8, -36, 16, 24, 6);
+    ctx.fill();
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(6, -34); ctx.lineTo(7, -20);
+    ctx.stroke();
+
+    // tête
+    ctx.fillStyle = C.skin;
+    ctx.beginPath();
+    ctx.arc(1, -45, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = c.hair;
+    ctx.beginPath();
+    ctx.moveTo(1, -45);
+    ctx.arc(1, -45, 10, Math.PI * 0.8, Math.PI * 1.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = C.ink;
+    ctx.beginPath();
+    ctx.arc(6, -46, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // bras avant
+    ctx.strokeStyle = c.color;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(0, -31);
+    const armA = air ? 2.4 : -legA * 0.9 + 0.2;
+    ctx.lineTo(Math.sin(armA) * 14, -31 + Math.cos(armA) * 14);
+    ctx.stroke();
+    ctx.restore();
+
+    if (c.stun > 0) {
+      ctx.fillStyle = C.apply;
+      ctx.font = `13px ${FONT_BODY}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < 3; i++) {
+        const a = realT * 6 + i * 2.1;
+        ctx.fillText("★", x + Math.cos(a) * 13, y - 60 + Math.sin(a) * 4);
+      }
+    }
+
+    const label = c.human ? "TOI" : c.name;
+    ctx.font = `bold 11px ${FONT_BODY}`;
+    const tw = ctx.measureText(label).width + 10;
+    ctx.globalAlpha = blink ? 0.5 : 1;
+    ctx.fillStyle = c.color;
+    ctx.beginPath();
+    ctx.roundRect(x - tw / 2, y - 76, tw, 16, 8);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x, y - 67.5);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawOffscreenArrows() {
+    for (const c of cands) {
+      if (c.human || c.dead) continue;
+      const sx = c.x - camX;
+      if (sx > -10 && sx < W + 10) continue;
+      const right = sx >= W + 10;
+      const ax = right ? W - 18 : 18;
+      const ay = clamp(c.y + 10, 40, H - 40);
+      ctx.fillStyle = c.color;
+      ctx.beginPath();
+      ctx.moveTo(ax + (right ? 10 : -10), ay);
+      ctx.lineTo(ax + (right ? -6 : 6), ay - 10);
+      ctx.lineTo(ax + (right ? -6 : 6), ay + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.font = `bold 11px ${FONT_BODY}`;
+      ctx.textAlign = right ? "right" : "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(c.name, ax + (right ? -10 : 10), ay + 18);
+    }
+  }
+
+  function draw(dt) {
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    drawBackground();
+    for (const sec of SECTIONS.slice(1)) {
+      const sx = sec.sign - camX;
+      if (sx > -200 && sx < W + 200) drawSign(sec.sign, sec.name);
+    }
+    for (const s of solids) if (s.x + s.w > camX && s.x < camX + W) drawBlock(s);
+    for (const c of crumbles) if (c.x + c.w > camX && c.x < camX + W) drawCrumble(c);
+    drawFinish();
+    for (const d of droppers) drawDropper(d);
+    for (const w of walkers) if (w.x + 40 > camX && w.x < camX + W) drawWalker(w);
+    for (const r of rollers) if (r.x + r.w > camX && r.x < camX + W) drawRoller(r);
+    for (const c of cands) if (!c.human) drawCand(c);
+    drawCand(player);
+    drawOffscreenArrows();
+
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i];
+      f.t += dt;
+      if (f.t > 1.2) { floats.splice(i, 1); continue; }
+      const p = f.t / 1.2;
+      ctx.globalAlpha = 1 - p * p;
+      ctx.font = `${f.big ? 34 : 20}px ${FONT_DISPLAY}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = C.ink;
+      const fy = f.y - (reduceMotion ? 0 : p * 40);
+      ctx.strokeText(f.text, f.x - camX, fy);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x - camX, fy);
+      ctx.globalAlpha = 1;
+    }
+
+    if (phase === "countdown") {
+      ctx.fillStyle = "rgba(20,26,50,0.45)";
+      ctx.fillRect(0, 0, W, H);
+      const n = Math.ceil(cd);
+      const frac = cd - Math.floor(cd);
+      const s = reduceMotion ? 1 : 1 + frac * 0.3;
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(s, s);
+      ctx.font = `140px ${FONT_DISPLAY}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = C.ink;
+      ctx.strokeText(String(n), 0, 0);
+      ctx.fillStyle = C.apply;
+      ctx.fillText(String(n), 0, 0);
+      ctx.restore();
+    }
+  }
+
+  // ---------- Boucle ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    if (phase !== "paused") realT += dt;
+    if (phase === "countdown") {
+      cd -= dt;
+      if (cd <= 0) { phase = "playing"; say("C'est parti ! Premier en production, premier embauché."); }
+    } else if (phase === "playing") {
+      update(dt);
+    }
+    if (phase !== "paused") {
+      const target = clamp(player.x - W * 0.35, 0, LEVEL_W - W);
+      camX += (target - camX) * Math.min(1, dt * 8);
+    }
+    draw(phase === "paused" ? 0 : dt);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Entrées ----------
+  const GAME_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD", "Space"]);
+  const JUMP_KEYS = new Set(["Space", "ArrowUp", "KeyW"]);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Escape") {
+      if (phase === "paused") resumeGame(); else pauseGame();
+      return;
+    }
+    if (!GAME_KEYS.has(e.code) || (phase !== "playing" && phase !== "countdown")) return;
+    e.preventDefault();
+    if (JUMP_KEYS.has(e.code) && !e.repeat) jumpBuffer = 0.12;
+    held.add(e.code);
+  });
+  window.addEventListener("keyup", (e) => held.delete(e.code));
+  window.addEventListener("blur", () => { held.clear(); pad.left = pad.right = pad.jump = false; });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pauseGame(); });
+
+  function bindPad(id, key) {
+    const el = $(id);
+    const on = (e) => {
+      e.preventDefault();
+      pad[key] = true;
+      el.classList.add("on");
+      if (key === "jump") jumpBuffer = 0.12;
+      el.setPointerCapture?.(e.pointerId);
+    };
+    const off = () => { pad[key] = false; el.classList.remove("on"); };
+    el.addEventListener("pointerdown", on);
+    el.addEventListener("pointerup", off);
+    el.addEventListener("pointercancel", off);
+    el.addEventListener("lostpointercapture", off);
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+  bindPad("padL", "left");
+  bindPad("padR", "right");
+  bindPad("padJ", "jump");
+
+  $("startBtn").addEventListener("click", startCountdown);
+  $("againBtn").addEventListener("click", startCountdown);
+  $("resumeBtn").addEventListener("click", resumeGame);
+
+  window.addEventListener("resize", resize);
+  resetGame();
+  resize();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+  $("startBtn").focus();
+  requestAnimationFrame(frame);
+})();
+</script>

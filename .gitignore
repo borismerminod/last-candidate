@@ -1,0 +1,11 @@
+# Fichiers de verrou Studio
+*.rbxl.lock
+*.rbxlx.lock
+
+# Généré par Rojo
+sourcemap.json
+
+# Système / éditeurs
+.DS_Store
+*.swp
+.vscode/

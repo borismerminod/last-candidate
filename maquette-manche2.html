@@ -1,0 +1,1250 @@
+<title>Last Candidate Manche 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lilita+One&display=swap">
+<style>
+  /* Layout : une colonne — en-tête + compteur de mouvements, scores, salle d'entretien (canvas), boutons d'action, bandeau du présentateur */
+  :root {
+    --bg: #dfe6f2;
+    --panel: #ffffff;
+    --ink: #1b2140;
+    --muted: #59627f;
+    --line: #c5cee0;
+    --wall-paint: #e8eef8;
+    --carpet-a: #4e6e80;
+    --carpet-b: #557789;
+    --wall: #27314b;
+    --apply: #ffd23f;
+    --apply-deep: #cf9f00;
+    --you: #2f6bff;
+    --kevin: #ff6b3d;
+    --sandrine: #a259e6;
+    --hr: #12a39a;
+    --pants: #2b3150;
+    --skin: #f1c7a0;
+    --chair: #3b4462;
+    --ok: #1f9d55;
+    --ko: #e5484d;
+    --slow: #7d849e;
+    --scrim: rgba(20, 26, 50, 0.62);
+    --font-display: "Lilita One", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+    --font-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { background: var(--bg); color: var(--ink); }
+  body { font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+
+  .page {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding-inline: 16px;
+    padding-block: 20px 32px;
+    display: grid;
+    gap: 14px;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 12px 24px;
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    margin: 2px 0 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(26px, 5vw, 40px);
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  .counter { display: grid; justify-items: end; gap: 4px; }
+  .counter-num {
+    font-family: var(--font-display);
+    font-size: 40px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .counter-num small { font-size: 22px; color: var(--muted); }
+
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .chip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .chip.lead { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .dot { width: 14px; height: 14px; border-radius: 50%; }
+  .who { min-width: 0; }
+  .who b { display: block; font-size: 15px; }
+  .who span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pts { font-family: var(--font-display); font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+
+  #scene {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-width: 100%;
+    border-radius: 14px;
+    background: var(--wall-paint);
+  }
+
+  /* Panneau des actions */
+  .panel {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .panel-head { display: grid; gap: 6px; }
+  .prompt-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  #prompt { font-weight: 700; font-size: 16px; }
+  #promptTime { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
+  .window { height: 8px; border-radius: 4px; background: var(--bg); overflow: hidden; }
+  .window > i { display: block; height: 100%; width: 100%; background: var(--apply-deep); transform-origin: left; transform: scaleX(0); }
+  .window.live > i { background: var(--ink); }
+
+  .actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .act {
+    font: inherit;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 10px 10px;
+    text-align: left;
+    color: var(--ink);
+    background: var(--bg);
+    border: 2px solid transparent;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .act span { min-width: 0; }
+  .act kbd {
+    flex: none;
+    font-family: var(--font-body);
+    font-size: 12px;
+    padding: 1px 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--panel);
+    color: var(--muted);
+  }
+  .act:not(:disabled):hover { border-color: var(--ink); }
+  .act:focus-visible { outline: 3px solid var(--you); outline-offset: 2px; }
+  .act:disabled { cursor: default; opacity: 0.55; }
+  .act.picked { opacity: 1; border-color: var(--you); background: var(--panel); }
+  .act.correct { opacity: 1; border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--panel)); }
+  .act.wrong { opacity: 1; border-color: var(--ko); background: color-mix(in srgb, var(--ko) 12%, var(--panel)); }
+
+  .ticker {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--ink);
+    color: #fff;
+    border-radius: 10px;
+    min-height: 46px;
+  }
+  .ticker .tag {
+    flex: none;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--apply);
+    color: var(--ink);
+  }
+  #say { min-width: 0; }
+  #say.fresh { animation: slide 0.35s ease-out; }
+  @keyframes slide { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .help { margin: 0; font-size: 13px; color: var(--muted); }
+  .help kbd {
+    font-family: var(--font-body);
+    font-size: 12px;
+    padding: 1px 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--panel);
+    color: var(--ink);
+  }
+
+  /* Fenêtres (convocation, résultats, pause) */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: var(--scrim);
+    overflow-y: auto;
+  }
+  .card {
+    width: min(480px, 100%);
+    background: var(--panel);
+    color: var(--ink);
+    border-radius: 14px;
+    padding: 22px 22px 20px;
+    display: grid;
+    gap: 14px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.3);
+  }
+  .card .tag {
+    justify-self: start;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--apply);
+  }
+  .card h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 28px;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .card p { margin: 0; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; }
+  .meta span { font-size: 13px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+  .rules { padding: 12px 14px; border-radius: 10px; background: var(--bg); display: grid; gap: 6px; font-size: 14px; }
+  .rules b { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .go {
+    font: inherit;
+    font-family: var(--font-display);
+    font-size: 20px;
+    letter-spacing: 0.02em;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--apply);
+    color: var(--ink);
+    box-shadow: 0 4px 0 var(--apply-deep);
+    cursor: pointer;
+  }
+  .go:hover { filter: brightness(1.05); }
+  .go:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--apply-deep); }
+  .go:focus-visible { outline: 3px solid var(--you); outline-offset: 3px; }
+
+  .ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .ranking li {
+    display: grid;
+    grid-template-columns: 28px 14px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .ranking li.win { background: var(--apply); }
+  .ranking .pos { font-family: var(--font-display); font-size: 20px; text-align: center; }
+  .ranking .pts { font-size: 22px; }
+
+  @media (max-width: 640px) {
+    .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .who span { display: none; }
+    .chip { padding: 8px; gap: 8px; }
+    .pts { font-size: 22px; }
+    .counter-num { font-size: 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #say.fresh { animation: none; }
+  }
+</style>
+
+<div class="page">
+  <header>
+    <div>
+      <div class="eyebrow">The Last Candidate · maquette 2D</div>
+      <h1>Manche 2 · L'entretien RH</h1>
+    </div>
+    <div class="counter">
+      <div class="eyebrow">Mouvement</div>
+      <div class="counter-num"><span id="turnNum">0</span><small> / <span id="turnMax">10</span></small></div>
+    </div>
+  </header>
+
+  <section class="board" id="board" aria-label="Scores des candidats"></section>
+
+  <canvas id="scene" aria-label="Salle d'entretien : la RH réalise un mouvement, les candidats doivent le reproduire"></canvas>
+
+  <section class="panel" aria-label="Actions à reproduire">
+    <div class="panel-head">
+      <div class="prompt-row">
+        <span id="prompt" aria-live="polite">En attente de l'entretien</span>
+        <span id="promptTime"></span>
+      </div>
+      <div class="window" id="window"><i id="windowBar"></i></div>
+    </div>
+    <div class="actions" id="actions"></div>
+  </section>
+
+  <div class="ticker" role="status" aria-live="polite">
+    <span class="tag">Présentateur</span>
+    <span id="say">Félicitations aux survivants de la candidature. Place à l'entretien RH.</span>
+  </div>
+
+  <p class="help">
+    Clique sur le bon mouvement ou utilise les touches <kbd>1</kbd> à <kbd>8</kbd>. Une seule réponse par mouvement. <kbd>Échap</kbd> met en pause.
+  </p>
+</div>
+
+<div class="overlay" id="intro">
+  <div class="card" role="dialog" aria-labelledby="introTitle">
+    <span class="tag">Convocation</span>
+    <h2 id="introTitle">Entretien RH : évaluation des soft skills</h2>
+    <div class="meta">
+      <span>Durée : 10 mouvements</span><span>Tenue correcte exigée</span><span>Sourire obligatoire</span>
+    </div>
+    <p>Notre chargée de recrutement va évaluer votre capacité d'adaptation, votre esprit d'équipe et votre aptitude à faire exactement comme elle.</p>
+    <div class="rules">
+      <b>Règles de la manche</b>
+      <span>La RH réalise un mouvement. Dès qu'elle a terminé, tu as <strong>2 secondes</strong> pour cliquer sur le même mouvement dans la liste.</span>
+      <span>Bonne réponse : +1 point. Mauvaise réponse ou trop lent : 0. Kevin et Sandrine jouent aussi, et se trompent environ une fois sur quatre.</span>
+    </div>
+    <button class="go" id="startBtn" type="button">Entrer en entretien</button>
+  </div>
+</div>
+
+<div class="overlay" id="results" hidden>
+  <div class="card" role="dialog" aria-labelledby="resTitle">
+    <span class="tag">Compte rendu d'entretien</span>
+    <h2 id="resTitle"></h2>
+    <p id="resText"></p>
+    <ol class="ranking" id="ranking"></ol>
+    <button class="go" id="againBtn" type="button">Rejouer la manche</button>
+  </div>
+</div>
+
+<div class="overlay" id="pause" hidden>
+  <div class="card" role="dialog" aria-labelledby="pauseTitle">
+    <span class="tag">Pause</span>
+    <h2 id="pauseTitle">La RH répond à un appel urgent</h2>
+    <p>L'entretien reprendra là où tu l'as laissé.</p>
+    <button class="go" id="resumeBtn" type="button">Reprendre</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- Réglages (à ajuster pour l'équilibrage) ----------
+  const CONFIG = {
+    turns: 10,        // nombre de mouvements dans la manche
+    countdown: 3,     // décompte avant le premier mouvement (s)
+    demo: 1.8,        // durée de la démonstration de la RH (s)
+    answer: 2.0,      // délai pour reproduire le mouvement (s)
+    reveal: 1.6,      // affichage du résultat (s)
+    botError: 0.25,   // probabilité qu'un bot se trompe
+  };
+
+  const ACTIONS = [
+    { id: "jump", label: "Sauter" },
+    { id: "sit", label: "S'asseoir" },
+    { id: "dance", label: "Danser" },
+    { id: "wave", label: "Saluer" },
+    { id: "run", label: "Courir" },
+    { id: "fall", label: "Tomber" },
+    { id: "spin", label: "Tourner sur soi-même" },
+    { id: "lie", label: "S'allonger" },
+  ];
+  const labelOf = (id) => ACTIONS.find((a) => a.id === id).label;
+
+  const W = 960, H = 540, GROUND = 420;
+  const LEG = 28, TORSO = 50, HEAD = 15;
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const C = {
+    wallPaint: css("--wall-paint"), carpetA: css("--carpet-a"), carpetB: css("--carpet-b"), wall: css("--wall"),
+    apply: css("--apply"), ink: css("--ink"), muted: css("--muted"), skin: css("--skin"), pants: css("--pants"),
+    chair: css("--chair"), ok: css("--ok"), ko: css("--ko"), slow: css("--slow"), panel: css("--panel"),
+  };
+  const FONT_DISPLAY = css("--font-display");
+  const FONT_BODY = css("--font-body");
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+
+  // ---------- Personnages ----------
+  const hr = {
+    id: "hr", name: "Mme Bonnefoy", color: css("--hr"), hair: "#2d2420", hairStyle: "bun", glasses: true,
+    x: 200, dir: 1, scale: 1.15, act: "idle", actT: 0,
+  };
+  const cands = [
+    {
+      id: "you", name: "Toi", role: "Candidat·e", color: css("--you"), hair: "#3a2a22", hairStyle: "short", human: true,
+      x: 530, dir: -1, scale: 1,
+    },
+    {
+      id: "kevin", name: "Kevin", role: "Stagiaire ultra-motivé", color: css("--kevin"), hair: "#d9a227", hairStyle: "spiky",
+      x: 690, dir: -1, scale: 1, delay: [0.35, 1.0],
+      koLines: [
+        "Kevin a fait « {a} » avec énormément de conviction. Ce n'était pas ça.",
+        "Kevin a choisi « {a} ». La RH note : « dynamique, mais à côté ».",
+      ],
+    },
+    {
+      id: "sandrine", name: "Sandrine", role: "Senior, 20 ans d'XP", color: css("--sandrine"), hair: "#6b3b2a", hairStyle: "long",
+      x: 850, dir: -1, scale: 1, delay: [0.8, 1.75],
+      koLines: [
+        "Sandrine a fait « {a} ». « En 2009, c'était comme ça. »",
+        "Sandrine a choisi « {a} ». La RH la trouve « un peu rigide ».",
+      ],
+    },
+  ];
+  const player = cands[0];
+  const actors = [hr, ...cands];
+
+  const LINES = {
+    ok: [
+      "La RH note : « Excellente capacité d'imitation. »",
+      "« Vous avez l'esprit d'équipe, j'aime ça. »",
+      "La RH coche une case. On ne sait pas laquelle.",
+      "« Parfait. Vous ferez un très bon collaborateur docile. »",
+    ],
+    ko: [
+      "La RH note : « Ne suit pas les consignes. »",
+      "« Intéressant… On vous rappellera. »",
+      "« Ce n'est pas tout à fait ce que nous recherchons. »",
+    ],
+    slow: [
+      "« Vous avez hésité. Ici, on n'hésite pas. »",
+      "Trop lent. La RH a déjà tourné la page.",
+      "« Le temps, c'est de l'argent. Le vôtre est écoulé. »",
+    ],
+  };
+
+  // ---------- État ----------
+  let phase = "intro";          // intro | countdown | demo | answer | reveal | paused | over
+  let pausedFrom = null;
+  let phaseT = 0, cd = 0, realT = 0;
+  let turn = 0, target = null, lastTarget = null;
+
+  // ---------- DOM ----------
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("scene");
+  const ctx = canvas.getContext("2d");
+  const sayEl = $("say");
+  $("turnMax").textContent = CONFIG.turns;
+
+  $("board").innerHTML = cands.map((c) => `
+    <div class="chip" id="chip-${c.id}">
+      <span class="dot" style="background:${c.color}"></span>
+      <span class="who"><b>${c.name}</b><span>${c.role}</span></span>
+      <span class="pts" id="pts-${c.id}">0</span>
+    </div>`).join("");
+
+  $("actions").innerHTML = ACTIONS.map((a, i) => `
+    <button class="act" type="button" id="act-${a.id}" data-id="${a.id}" disabled>
+      <kbd>${i + 1}</kbd><span>${a.label}</span>
+    </button>`).join("");
+
+  function say(text) {
+    sayEl.textContent = text;
+    sayEl.classList.remove("fresh");
+    void sayEl.offsetWidth;
+    sayEl.classList.add("fresh");
+  }
+
+  function updateHud() {
+    const max = Math.max(...cands.map((c) => c.score));
+    for (const c of cands) {
+      $("pts-" + c.id).textContent = c.score;
+      $("chip-" + c.id).classList.toggle("lead", max > 0 && c.score === max);
+    }
+    $("turnNum").textContent = turn;
+  }
+
+  function setButtons(enabled) {
+    for (const b of document.querySelectorAll(".act")) b.disabled = !enabled;
+  }
+
+  function updatePanel() {
+    const bar = $("windowBar");
+    const win = $("window");
+    win.classList.toggle("live", phase === "answer");
+    if (phase === "answer") {
+      const left = Math.max(0, CONFIG.answer - phaseT);
+      $("prompt").textContent = player.answer ? "Réponse envoyée. Attends le verdict…" : "À toi ! Reproduis le mouvement";
+      $("promptTime").textContent = left.toFixed(1).replace(".", ",") + " s";
+      bar.style.transform = `scaleX(${left / CONFIG.answer})`;
+    } else if (phase === "demo") {
+      $("prompt").textContent = "Observe bien la RH…";
+      $("promptTime").textContent = "";
+      bar.style.transform = `scaleX(${Math.min(1, phaseT / CONFIG.demo)})`;
+    } else if (phase === "reveal") {
+      $("prompt").textContent = `Il fallait : ${labelOf(target)}`;
+      $("promptTime").textContent = "";
+      bar.style.transform = "scaleX(0)";
+    } else if (phase === "countdown") {
+      $("prompt").textContent = "L'entretien commence…";
+      $("promptTime").textContent = "";
+      bar.style.transform = "scaleX(0)";
+    }
+  }
+
+  // ---------- Rendu : taille et décor ----------
+  let scale = 1, backdrop = null;
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.width * (H / W) * dpr));
+    scale = canvas.width / W;
+    backdrop = buildBackdrop();
+  }
+
+  function buildBackdrop() {
+    const c = document.createElement("canvas");
+    c.width = canvas.width;
+    c.height = canvas.height;
+    const g = c.getContext("2d");
+    g.scale(scale, scale);
+
+    // mur
+    g.fillStyle = C.wallPaint;
+    g.fillRect(0, 0, W, GROUND);
+
+    // tableau blanc derrière la RH
+    g.fillStyle = "#ffffff";
+    g.strokeStyle = "#9aa3b8";
+    g.lineWidth = 6;
+    g.beginPath();
+    g.roundRect(60, 60, 300, 156, 6);
+    g.fill();
+    g.stroke();
+    g.fillStyle = C.ink;
+    g.font = `24px ${FONT_DISPLAY}`;
+    g.textBaseline = "middle";
+    g.fillText("SOFT SKILLS", 82, 92);
+    g.font = `15px ${FONT_BODY}`;
+    const items = [["Esprit d'équipe", true], ["Sourire permanent", true], ["Savoir sauter", false], ["Imiter sa hiérarchie", false]];
+    items.forEach(([t, done], i) => {
+      const y = 122 + i * 23;
+      g.strokeStyle = C.ink;
+      g.lineWidth = 2;
+      g.strokeRect(84, y - 7, 14, 14);
+      if (done) {
+        g.strokeStyle = C.ok;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(86, y);
+        g.lineTo(91, y + 5);
+        g.lineTo(100, y - 9);
+        g.stroke();
+      }
+      g.fillStyle = C.ink;
+      g.fillText(t, 108, y + 1);
+    });
+
+    // horloge
+    g.fillStyle = "#ffffff";
+    g.strokeStyle = C.wall;
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(690, 110, 34, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.lineWidth = 3;
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(690, 110); g.lineTo(690, 86);
+    g.moveTo(690, 110); g.lineTo(708, 118);
+    g.stroke();
+
+    // affiche
+    g.fillStyle = C.apply;
+    g.fillRect(800, 70, 110, 140);
+    g.fillStyle = C.ink;
+    g.font = `20px ${FONT_DISPLAY}`;
+    g.textAlign = "center";
+    g.fillText("ICI, ON", 855, 110);
+    g.fillText("EST UNE", 855, 136);
+    g.fillText("FAMILLE", 855, 162);
+    g.textAlign = "left";
+
+    // plinthe + moquette
+    g.fillStyle = C.wall;
+    g.fillRect(0, GROUND - 8, W, 8);
+    const T = 60;
+    for (let y = GROUND; y < H; y += T / 2) {
+      for (let x = 0; x < W; x += T) {
+        g.fillStyle = (((x / T) + Math.round((y - GROUND) / (T / 2))) % 2 === 0) ? C.carpetA : C.carpetB;
+        g.fillRect(x, y, T, T / 2);
+      }
+    }
+
+    // ligne de distance réglementaire
+    g.strokeStyle = "rgba(255,255,255,0.55)";
+    g.lineWidth = 3;
+    g.setLineDash([12, 10]);
+    g.beginPath();
+    g.moveTo(370, GROUND + 4);
+    g.lineTo(370, H);
+    g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = "rgba(255,255,255,0.7)";
+    g.font = `bold 11px ${FONT_BODY}`;
+    g.textAlign = "center";
+    g.fillText("DISTANCE RH", 370, H - 20);
+    g.fillText("RÉGLEMENTAIRE", 370, H - 7);
+    return c;
+  }
+
+  // ---------- Poses ----------
+  function basePose() {
+    return {
+      hx: 0, hy: LEG * 2, tilt: 0, rot: 0, lift: 0, sx: 1,
+      legs: [[0.06, 0.02], [-0.06, -0.02]],
+      arms: [[0.15, 0.45], [-0.12, 0.1]],
+      chair: 0, zzz: false, stars: false, clipboard: false, eyes: "open",
+    };
+  }
+
+  function poseFor(id, t) {
+    const p = basePose();
+    switch (id) {
+      case "idle":
+        p.hy += Math.sin(t * 2) * 0.8;
+        break;
+      case "wait":
+        p.clipboard = true;
+        p.hy += Math.sin(t * 2) * 0.8;
+        p.arms = [[0.55, 2.0], [0.45, 1.8]];
+        break;
+      case "jump": {
+        const ph = (t % 0.8) / 0.8;
+        const air = Math.sin(ph * Math.PI);
+        p.lift = air * 55;
+        p.legs = [[0.55 * air, -0.25 * air], [0.35 * air, -0.45 * air]];
+        p.arms = [[0.15 + 2.55 * air, 0.45 + 2.3 * air], [-0.12 + 2.7 * air, 0.1 + 2.7 * air]];
+        break;
+      }
+      case "sit": {
+        const k = ease(Math.min(1, t / 0.35));
+        p.hx = -20 * k;
+        p.hy = lerp(LEG * 2, 30, k);
+        p.legs = [[lerp(0.06, 1.55, k), lerp(0.02, 0.05, k)], [lerp(-0.06, 1.45, k), -0.02]];
+        p.arms = [[lerp(0.15, 0.4, k), lerp(0.45, 1.45, k)], [lerp(-0.12, 0.3, k), lerp(0.1, 1.35, k)]];
+        p.chair = k;
+        break;
+      }
+      case "dance": {
+        const s = Math.sin(t * 7);
+        p.lift = Math.abs(s) * 7;
+        p.tilt = s * 0.15;
+        p.arms = [[1.6 + s * 1.1, 2.3 + s * 0.9], [1.6 - s * 1.1, 2.3 - s * 0.9]];
+        p.legs = [[Math.max(0, s) * 0.9, 0.1], [Math.max(0, -s) * 0.9, 0.1]];
+        break;
+      }
+      case "wave":
+        p.hy += Math.sin(t * 2) * 0.8;
+        p.arms[0] = [2.55, 2.75 + Math.sin(t * 12) * 0.5];
+        break;
+      case "run": {
+        const ph = t * 12;
+        p.tilt = 0.2;
+        p.lift = Math.abs(Math.sin(ph)) * 5;
+        for (let i = 0; i < 2; i++) {
+          const q = ph + i * Math.PI;
+          const th = Math.sin(q) * 0.85;
+          p.legs[i] = [th, th - 0.25 - 0.9 * (1 + Math.cos(q)) / 2];
+          p.arms[i] = [-Math.sin(q) * 0.9, -Math.sin(q) * 0.9 + 1.5];
+        }
+        break;
+      }
+      case "fall": {
+        const k = Math.min(1, t / 0.45);
+        const e = k * k;
+        p.rot = e * Math.PI / 2;
+        p.lift = e * 12;
+        if (k < 1) {
+          const f = Math.sin(t * 28) * 0.6;
+          p.arms = [[1.8 + f, 2.2 + f], [1.6 - f, 2.0 - f]];
+        } else {
+          const b = t - 0.45;
+          p.arms = [[2.9, 3.0], [2.8, 2.9]];
+          p.lift += Math.abs(Math.sin(b * 14)) * 7 * Math.exp(-b * 6);
+          p.stars = true;
+          p.eyes = "x";
+        }
+        break;
+      }
+      case "spin":
+        p.sx = Math.cos(t * Math.PI * 2 * 1.4);
+        p.lift = Math.abs(Math.sin(t * Math.PI * 2.8)) * 4;
+        p.arms = [[1.45, 1.6], [-1.45, -1.6]];
+        break;
+      case "lie": {
+        const k = ease(Math.min(1, t / 0.8));
+        p.rot = -k * Math.PI / 2;
+        p.lift = 12 * k;
+        p.arms = [[lerp(0.15, 2.9, k), lerp(0.45, 4.1, k)], [lerp(-0.12, 2.8, k), lerp(0.1, 4.0, k)]];
+        p.legs[0] = [lerp(0.06, 0.9, k), lerp(0.02, -0.5, k)];
+        if (k >= 1) { p.zzz = true; p.eyes = "closed"; }
+        break;
+      }
+    }
+    return p;
+  }
+
+  // ---------- Dessin des personnages ----------
+  function limb(x, y, a1, a2, l1, l2, w, color, shade) {
+    const kx = x + Math.sin(a1) * l1, ky = y + Math.cos(a1) * l1;
+    const ex = kx + Math.sin(a2) * l2, ey = ky + Math.cos(a2) * l2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(kx, ky);
+    ctx.lineTo(ex, ey);
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    if (shade) {
+      ctx.strokeStyle = "rgba(0,0,0,0.22)";
+      ctx.stroke();
+    }
+    return { ex, ey, a2 };
+  }
+
+  function shoe(foot) {
+    const fx = Math.cos(foot.a2), fy = -Math.sin(foot.a2);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "#16182a";
+    ctx.beginPath();
+    ctx.moveTo(foot.ex - fx * 2, foot.ey - fy * 2);
+    ctx.lineTo(foot.ex + fx * 9, foot.ey + fy * 9);
+    ctx.stroke();
+  }
+
+  function hand(h) {
+    ctx.fillStyle = C.skin;
+    ctx.beginPath();
+    ctx.arc(h.ex, h.ey, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawChair(alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = C.chair;
+    ctx.fillRect(-44, -26, 46, 6);
+    ctx.fillRect(-48, -80, 7, 60);
+    ctx.fillRect(-40, -20, 4, 20);
+    ctx.fillRect(-4, -20, 4, 20);
+    ctx.restore();
+  }
+
+  function drawPerson(a, p) {
+    ctx.save();
+    ctx.translate(a.x, GROUND);
+
+    const lying = Math.abs(Math.sin(p.rot));
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.beginPath();
+    ctx.ellipse(a.dir * Math.sin(p.rot) * 62 * a.scale, 2, (24 + lying * 52) * a.scale, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.scale(a.dir * a.scale * p.sx, a.scale);
+    if (p.chair > 0) drawChair(p.chair);
+    ctx.translate(0, -p.lift);
+    ctx.rotate(p.rot);
+
+    const hip = { x: p.hx, y: -p.hy };
+    const up = { x: Math.sin(p.tilt), y: -Math.cos(p.tilt) };
+    const fwd = { x: Math.cos(p.tilt), y: Math.sin(p.tilt) };
+    const sh = { x: hip.x + up.x * TORSO, y: hip.y + up.y * TORSO };
+    const armRoot = { x: sh.x - up.x * 4, y: sh.y - up.y * 4 };
+    const hc = { x: hip.x + up.x * (TORSO + HEAD + 3), y: hip.y + up.y * (TORSO + HEAD + 3) };
+
+    // bras et jambe du fond
+    hand(limb(armRoot.x, armRoot.y, p.arms[1][0], p.arms[1][1], 24, 22, 9, a.color, true));
+    shoe(limb(hip.x, hip.y, p.legs[1][0], p.legs[1][1], LEG, LEG, 11, C.pants, true));
+
+    // buste
+    ctx.lineCap = "round";
+    ctx.lineWidth = 24;
+    ctx.strokeStyle = a.color;
+    ctx.beginPath();
+    ctx.moveTo(hip.x, hip.y);
+    ctx.lineTo(sh.x, sh.y);
+    ctx.stroke();
+    // chemise + cravate
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(sh.x + fwd.x * 8, sh.y + fwd.y * 8);
+    ctx.lineTo(sh.x + fwd.x * 9 - up.x * 14, sh.y + fwd.y * 9 - up.y * 14);
+    ctx.stroke();
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(sh.x + fwd.x * 10 - up.x * 2, sh.y + fwd.y * 10 - up.y * 2);
+    ctx.lineTo(sh.x + fwd.x * 11 - up.x * 24, sh.y + fwd.y * 11 - up.y * 24);
+    ctx.stroke();
+
+    // jambe de devant
+    shoe(limb(hip.x, hip.y, p.legs[0][0], p.legs[0][1], LEG, LEG, 11, C.pants, false));
+
+    // tête
+    if (a.hairStyle === "long") {
+      ctx.fillStyle = a.hair;
+      ctx.beginPath();
+      ctx.roundRect(hc.x - HEAD - 2, hc.y - 6, 14, 30, 6);
+      ctx.fill();
+    }
+    ctx.fillStyle = C.skin;
+    ctx.beginPath();
+    ctx.arc(hc.x, hc.y, HEAD, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = a.hair;
+    ctx.beginPath();
+    ctx.moveTo(hc.x, hc.y);
+    ctx.arc(hc.x, hc.y, HEAD + 1, Math.PI * 0.8, Math.PI * 1.75);
+    ctx.closePath();
+    ctx.fill();
+    if (a.hairStyle === "bun") {
+      ctx.beginPath();
+      ctx.arc(hc.x - 12, hc.y - 12, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (a.hairStyle === "spiky") {
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const ang = Math.PI * (1.05 + i * 0.17);
+        ctx.moveTo(hc.x + Math.cos(ang) * 12, hc.y + Math.sin(ang) * 12);
+        ctx.lineTo(hc.x + Math.cos(ang + 0.1) * 24, hc.y + Math.sin(ang + 0.1) * 24);
+        ctx.lineTo(hc.x + Math.cos(ang + 0.25) * 13, hc.y + Math.sin(ang + 0.25) * 13);
+      }
+      ctx.fill();
+    }
+    // œil
+    const ex = hc.x + 8, ey = hc.y - 2;
+    ctx.strokeStyle = C.ink;
+    ctx.fillStyle = C.ink;
+    ctx.lineWidth = 2;
+    if (p.eyes === "closed") {
+      ctx.beginPath(); ctx.moveTo(ex - 3, ey); ctx.lineTo(ex + 3, ey); ctx.stroke();
+    } else if (p.eyes === "x") {
+      ctx.beginPath();
+      ctx.moveTo(ex - 3, ey - 3); ctx.lineTo(ex + 3, ey + 3);
+      ctx.moveTo(ex + 3, ey - 3); ctx.lineTo(ex - 3, ey + 3);
+      ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(ex, ey, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    if (a.glasses) {
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 5, 0, Math.PI * 2);
+      ctx.moveTo(ex - 5, ey);
+      ctx.lineTo(hc.x - 4, ey - 1);
+      ctx.stroke();
+    }
+    // bouche
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(hc.x + 9, hc.y + 6, 3, 0.1 * Math.PI, 0.7 * Math.PI);
+    ctx.stroke();
+
+    const headM = ctx.getTransform().transformPoint(new DOMPoint(hc.x, hc.y));
+
+    // bras de devant
+    const front = limb(armRoot.x, armRoot.y, p.arms[0][0], p.arms[0][1], 24, 22, 9, a.color, false);
+    if (p.clipboard) {
+      ctx.save();
+      ctx.translate(front.ex + 2, front.ey - 4);
+      ctx.rotate(-0.25);
+      ctx.fillStyle = "#8a6a45";
+      ctx.fillRect(-4, -16, 16, 22);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-2, -13, 12, 17);
+      ctx.restore();
+    }
+    hand(front);
+    ctx.restore();
+
+    // effets en coordonnées de la scène (non retournés)
+    const hx = headM.x / scale, hy = headM.y / scale;
+    if (p.stars) {
+      ctx.fillStyle = C.apply;
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 1;
+      ctx.font = `16px ${FONT_BODY}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < 3; i++) {
+        const ang = (reduceMotion ? 0 : realT * 5) + i * 2.1;
+        const sx = hx + Math.cos(ang) * 20, sy = hy - 24 + Math.sin(ang) * 6;
+        ctx.strokeText("★", sx, sy);
+        ctx.fillText("★", sx, sy);
+      }
+    }
+    if (p.zzz) {
+      ctx.fillStyle = C.ink;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < 3; i++) {
+        const rise = reduceMotion ? 0 : (realT * 18 + i * 6) % 18;
+        ctx.font = `${13 + i * 4}px ${FONT_DISPLAY}`;
+        ctx.fillText("z", hx + 10 + i * 10, hy - 22 - i * 14 - rise * 0.4);
+      }
+    }
+  }
+
+  function chip(x, y, text, bg, fg) {
+    ctx.font = `bold 13px ${FONT_BODY}`;
+    const w = ctx.measureText(text).width + 16;
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - 11, w, 22, 11);
+    ctx.fill();
+    ctx.fillStyle = fg;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x, y + 0.5);
+  }
+
+  function bubble(text) {
+    ctx.font = `bold 16px ${FONT_BODY}`;
+    const w = ctx.measureText(text).width + 24;
+    const x = 238, y = 226, h = 34;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 10);
+    ctx.moveTo(x + 18, y + h);
+    ctx.lineTo(x + 6, y + h + 16);
+    ctx.lineTo(x + 34, y + h);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x + 17, y + h - 3, 18, 4);
+    ctx.fillStyle = C.ink;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x + 12, y + h / 2 + 1);
+  }
+
+  function hrLine() {
+    switch (phase) {
+      case "intro": return "Bonjour. Installez-vous… debout.";
+      case "countdown": return "Préparez-vous. Souriez.";
+      case "demo": return "Faites comme moi.";
+      case "answer": return "Alors ?";
+      case "reveal": return `C'était « ${labelOf(target)} ».`;
+      case "paused": return "Je reviens tout de suite.";
+      case "over": return "Merci, nous reviendrons vers vous.";
+      default: return "";
+    }
+  }
+
+  function draw() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (backdrop) ctx.drawImage(backdrop, 0, 0);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+    for (const a of actors) drawPerson(a, poseFor(a.act || "idle", a.actT));
+
+    // étiquettes au sol
+    for (const a of actors) {
+      const label = a.human ? "TOI" : a === hr ? "RH" : a.name;
+      chip(a.x, GROUND + 30, label, a.color, "#ffffff");
+    }
+
+    // verdicts au-dessus des candidats
+    const badgeY = GROUND - 190;
+    for (const c of cands) {
+      if (phase === "answer") {
+        if (c.answer) chip(c.x, badgeY, "Répondu", C.ink, "#ffffff");
+        else chip(c.x, badgeY, "…", C.panel, C.muted);
+      } else if ((phase === "reveal" || phase === "paused" && pausedFrom === "reveal") && c.result) {
+        if (c.result === "ok") chip(c.x, badgeY, "✓ +1", C.ok, "#ffffff");
+        else if (c.result === "ko") chip(c.x, badgeY, `✗ ${labelOf(c.answer)}`, C.ko, "#ffffff");
+        else chip(c.x, badgeY, "Trop lent", C.slow, "#ffffff");
+      }
+    }
+
+    bubble(hrLine());
+
+    if (phase === "countdown") {
+      ctx.fillStyle = "rgba(20,26,50,0.35)";
+      ctx.fillRect(0, 0, W, H);
+      const n = Math.ceil(cd);
+      const frac = cd - Math.floor(cd);
+      const s = reduceMotion ? 1 : 1 + frac * 0.3;
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(s, s);
+      ctx.font = `140px ${FONT_DISPLAY}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = C.ink;
+      ctx.strokeText(String(n), 0, 0);
+      ctx.fillStyle = C.apply;
+      ctx.fillText(String(n), 0, 0);
+      ctx.restore();
+    }
+  }
+
+  // ---------- Déroulement ----------
+  function setAct(a, id) { a.act = id; a.actT = 0; }
+
+  function resetGame() {
+    turn = 0;
+    target = null;
+    lastTarget = null;
+    for (const c of cands) {
+      c.score = 0; c.answer = null; c.result = null; c.plan = null;
+      setAct(c, "idle");
+    }
+    setAct(hr, "idle");
+    clearButtons();
+    setButtons(false);
+    updateHud();
+  }
+
+  function clearButtons() {
+    for (const b of document.querySelectorAll(".act")) b.classList.remove("picked", "correct", "wrong");
+  }
+
+  function startCountdown() {
+    $("intro").hidden = true;
+    $("results").hidden = true;
+    resetGame();
+    phase = "countdown";
+    cd = CONFIG.countdown;
+    say("L'entretien RH commence. Imitez la recruteuse, et vite.");
+    updatePanel();
+  }
+
+  function startTurn() {
+    turn += 1;
+    do { target = pick(ACTIONS).id; } while (target === lastTarget);
+    lastTarget = target;
+
+    setAct(hr, target);
+    for (const c of cands) {
+      c.answer = null;
+      c.result = null;
+      setAct(c, "idle");
+      if (!c.human) {
+        const wrong = Math.random() < CONFIG.botError;
+        const choice = wrong ? pick(ACTIONS.filter((a) => a.id !== target)).id : target;
+        c.plan = { choice, at: rand(c.delay[0], c.delay[1]) };
+      }
+    }
+    clearButtons();
+    setButtons(false);
+    phase = "demo";
+    phaseT = 0;
+    updateHud();
+    updatePanel();
+  }
+
+  function beginAnswer() {
+    phase = "answer";
+    phaseT = 0;
+    setAct(hr, "wait");
+    setButtons(true);
+    updatePanel();
+  }
+
+  function answer(c, id) {
+    if (c.answer) return;
+    c.answer = id;
+    setAct(c, id);
+    if (c.human) {
+      $("act-" + id).classList.add("picked");
+      setButtons(false);
+      updatePanel();
+    }
+  }
+
+  function reveal() {
+    phase = "reveal";
+    phaseT = 0;
+    setButtons(false);
+    setAct(hr, target);
+    for (const c of cands) {
+      c.result = !c.answer ? "slow" : c.answer === target ? "ok" : "ko";
+      if (c.result === "ok") c.score += 1;
+    }
+    $("act-" + target).classList.add("correct");
+    if (player.answer && player.answer !== target) $("act-" + player.answer).classList.add("wrong");
+
+    const botFail = cands.find((c) => !c.human && c.result === "ko");
+    if (player.result === "ok" && botFail && Math.random() < 0.5) {
+      say(pick(botFail.koLines).replace("{a}", labelOf(botFail.answer)));
+    } else {
+      say(pick(LINES[player.result]));
+    }
+    updateHud();
+    updatePanel();
+  }
+
+  function endRound() {
+    phase = "over";
+    setButtons(false);
+    const ranked = [...cands].sort((a, b) => b.score - a.score);
+    const top = ranked[0].score;
+    const winners = ranked.filter((c) => c.score === top);
+    const youWin = winners.some((c) => c.human);
+
+    setAct(hr, "idle");
+    for (const c of cands) setAct(c, winners.includes(c) ? "dance" : "idle");
+
+    let title, text;
+    const pts = (n) => `${n} bonne${n > 1 ? "s" : ""} réponse${n > 1 ? "s" : ""}`;
+    if (winners.length > 1) {
+      title = "Égalité en tête";
+      text = `${winners.map((c) => c.name).join(" et ")} sont ex aequo avec ${pts(top)}. La RH hésite. C'est une première.`;
+    } else if (youWin) {
+      title = "Tu remportes la manche !";
+      text = `Avec ${pts(top)} sur ${CONFIG.turns}, la RH te trouve « parfaitement aligné·e avec nos valeurs ». Direction le test technique.`;
+    } else {
+      title = `${winners[0].name} remporte la manche`;
+      text = `Tu as obtenu ${pts(player.score)} sur ${CONFIG.turns}. La RH note : « profil intéressant, mais pas assez malléable ».`;
+    }
+    $("resTitle").textContent = title;
+    $("resText").textContent = text;
+
+    let pos = 0, prev = null;
+    $("ranking").innerHTML = ranked.map((c, i) => {
+      if (c.score !== prev) { pos = i + 1; prev = c.score; }
+      return `<li class="${c.score === top ? "win" : ""}">
+        <span class="pos">${pos}</span>
+        <span class="dot" style="background:${c.color}"></span>
+        <span class="who"><b>${c.name}</b><span>${c.role}</span></span>
+        <span class="pts">${c.score}</span>
+      </li>`;
+    }).join("");
+
+    say("L'entretien est terminé. La RH range son bloc-notes.");
+    $("prompt").textContent = "Entretien terminé";
+    $("promptTime").textContent = "";
+    $("results").hidden = false;
+    $("againBtn").focus();
+  }
+
+  function pauseGame() {
+    if (!["countdown", "demo", "answer", "reveal"].includes(phase)) return;
+    pausedFrom = phase;
+    phase = "paused";
+    setButtons(false);
+    $("pause").hidden = false;
+  }
+
+  function resumeGame() {
+    $("pause").hidden = true;
+    if (phase !== "paused") return;
+    phase = pausedFrom;
+    if (phase === "answer" && !player.answer) setButtons(true);
+  }
+
+  function tick(dt) {
+    if (phase === "countdown") {
+      cd -= dt;
+      if (cd <= 0) startTurn();
+      return;
+    }
+    if (phase === "demo") {
+      phaseT += dt;
+      if (phaseT >= CONFIG.demo) beginAnswer();
+      else updatePanel();
+    } else if (phase === "answer") {
+      phaseT += dt;
+      for (const c of cands) if (!c.human && !c.answer && phaseT >= c.plan.at) answer(c, c.plan.choice);
+      if (phaseT >= CONFIG.answer) reveal();
+      else updatePanel();
+    } else if (phase === "reveal") {
+      phaseT += dt;
+      if (phaseT >= CONFIG.reveal) {
+        if (turn < CONFIG.turns) startTurn();
+        else endRound();
+      }
+    }
+  }
+
+  // ---------- Boucle ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (phase !== "paused") {
+      realT += dt;
+      for (const a of actors) a.actT += dt;
+      tick(dt);
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Entrées ----------
+  $("actions").addEventListener("click", (e) => {
+    const b = e.target.closest(".act");
+    if (!b || b.disabled || phase !== "answer") return;
+    answer(player, b.dataset.id);
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Escape") {
+      if (phase === "paused") resumeGame(); else pauseGame();
+      return;
+    }
+    const m = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
+    if (m && phase === "answer" && !player.answer) {
+      e.preventDefault();
+      answer(player, ACTIONS[Number(m[1]) - 1].id);
+    }
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pauseGame(); });
+
+  $("startBtn").addEventListener("click", startCountdown);
+  $("againBtn").addEventListener("click", startCountdown);
+  $("resumeBtn").addEventListener("click", resumeGame);
+
+  window.addEventListener("resize", resize);
+  resetGame();
+  resize();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+  $("startBtn").focus();
+  requestAnimationFrame(frame);
+})();
+</script>
