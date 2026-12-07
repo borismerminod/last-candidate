@@ -87,6 +87,41 @@ flatpak list --app | grep -i vinegarhq
   ```bash
   flatpak run --command=sh org.vinegarhq.Vinegar -c 'WINEPREFIX="$HOME/.var/app/org.vinegarhq.Vinegar/data/vinegar/prefixes/studio" "$HOME"/.var/app/org.vinegarhq.Vinegar/data/vinegar/kombucha-*/bin/wine reg add "HKCU\\Control Panel\\Desktop" /v LogPixels /t REG_DWORD /d 192 /f'
   ```
+- **Le dossier du projet n'apparaît pas dans *Save to File* / *Open***
+  Ce n'est **pas** un problème de `chmod`. Vinegar tourne dans le **bac à sable
+  Flatpak**, qui ne voit que `~/Documents` et `~/Images`, pas le reste du home.
+  On lui donne accès au seul dossier du projet (Studio fermé) :
+
+  ```bash
+  flatpak override --user --filesystem=~/last-candidate org.vinegarhq.Vinegar
+  ```
+
+  Dans la fenêtre d'enregistrement de Studio (fenêtre Wine), le dossier se
+  trouve ensuite dans le lecteur **Z:** → `Z:\home\<utilisateur>\last-candidate`.
+  Vérifier les accès : `flatpak info --show-permissions org.vinegarhq.Vinegar`
+  (ligne `filesystems=`). Annuler :
+  `flatpak override --user --nofilesystem=~/last-candidate org.vinegarhq.Vinegar`
+- **Caméra de Studio qui tourne beaucoup trop vite (clic droit)**
+  Problème connu de Studio sous Wine **avec Wayland** (c'est le cas sur ce PC :
+  Ubuntu GNOME en Wayland). Dans l'ordre, du plus simple au plus radical :
+  1. Dans Studio, **File → Studio Settings**, taper `camera` dans la barre de
+     recherche :
+     - *Camera Orbit Sensitivity* (si présent dans la version) → baisser. C'est
+       le réglage qui vise la rotation.
+     - *Shift Key Multiplier* → remettre à 1 ou moins (une valeur haute
+       accélère aussi la rotation).
+     - *Camera Speed* → 1 ou moins (ralentit aussi les déplacements).
+  2. Pendant un test (*Play*), baisser la sensibilité dans le menu Roblox
+     (Échap → Paramètres) : d'après le forum, elle s'appliquerait aussi à la
+     caméra de Studio (non confirmé).
+  3. Le **DPI de Wine** joue sur la vitesse de rotation (voir « Texte trop
+     petit » ci-dessus) : il est réglé à 192 sur ce PC pour la lisibilité. Le
+     changer modifie aussi la taille du texte.
+  4. Session **X11** au lieu de Wayland (règle le problème d'après le forum).
+     Sur les Ubuntu récents, la session « Ubuntu sur Xorg » n'est plus proposée
+     à la connexion : solution de dernier recours.
+  5. Baisser la sensibilité de la souris dans les réglages d'Ubuntu (agit sur
+     tout le bureau).
 - **Studio ne démarre plus après une mise à jour Roblox** : forcer une version
   de Studio dans la config Vinegar (voir le guide DevForum ci-dessous).
 - **Données Vinegar** (Wine, Studio, config) :
