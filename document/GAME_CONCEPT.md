@@ -50,6 +50,8 @@ Manche 4 – L'entretien avec le boss (auto-tamponneuses)      → dernier debou
 
 **Règle générale :** à la fin de chacune des trois premières manches, les candidats ayant le plus faible score sont éliminés. La quatrième manche est une élimination directe (dernier survivant).
 
+**Organisation technique :** les 4 manches se jouent dans **une seule place** Roblox, sans téléportation entre elles. Caméra, contrôles et map changent par script selon la manche en cours. (Un éventuel lobby séparé reste à décider, voir partie 7.)
+
 ---
 
 ## 4. Les manches
@@ -64,7 +66,7 @@ Manche 4 – L'entretien avec le boss (auto-tamponneuses)      → dernier debou
 1. Les joueurs apparaissent dans une arène.
 2. Un présentateur annonce une offre d'emploi particulièrement prestigieuse.
 3. Des boutons de candidature apparaissent progressivement à différents endroits de l'arène.
-4. Les candidats courent et sautent pour les récupérer et accumuler des points.
+4. Les candidats courent pour les récupérer (il suffit de passer dessus) et accumuler des points. Pas de saut dans cette manche.
 5. À la fin du temps imparti, les candidats ayant le moins de points sont éliminés.
 
 **Types de boutons**
@@ -76,7 +78,7 @@ Manche 4 – L'entretien avec le boss (auto-tamponneuses)      → dernier debou
 | **Candidature urgente** | Apparaît temporairement puis disparaît |
 | **Fausse candidature** | Piège : fait perdre des points |
 
-**Intentions de design :** la répartition des points d'apparition dans l'arène doit forcer les déplacements et créer des collisions/compétitions entre joueurs autour des boutons les plus rentables.
+**Intentions de design :** la répartition des points d'apparition dans l'arène doit forcer les déplacements et créer des courses entre joueurs vers les boutons les plus rentables. Les candidats se traversent : la compétition se joue sur la vitesse et la trajectoire, pas sur la bousculade.
 
 ---
 
