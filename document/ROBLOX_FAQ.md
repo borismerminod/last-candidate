@@ -49,6 +49,38 @@ compte. On les rouvre depuis n'importe quel PC qui a Studio.
 - **Team Create** (travailler à plusieurs en même temps) ne marche qu'en cloud.
 - Studio fait aussi des auto-sauvegardes locales en cas de plantage.
 
+
+### Une place ou plusieurs ?
+Une experience peut contenir plusieurs places. On passe de l'une à l'autre
+par **téléportation** (`TeleportService`) : le joueur quitte son serveur et
+en rejoint un autre, avec un écran de chargement.
+
+| | Une seule place (toutes les manches) | Une place par manche |
+|---|---|---|
+| Passage d'une manche à l'autre | Instantané, géré par un script | Téléportation : plusieurs secondes de chargement, échec possible (joueur perdu en route) |
+| Garder les 16 joueurs ensemble | Automatique (même serveur) | Serveur réservé (`TeleportService:ReserveServer`) à créer à chaque manche |
+| Scores, éliminés | En mémoire dans le script serveur | À transmettre d'une place à l'autre (`TeleportData` passe par le client : falsifiable) |
+| Tester dans Studio | Toute la partie, avec *Test → Clients and Servers* | Les téléportations **ne marchent pas dans Studio** : chaque manche se teste seule |
+| Rojo et Git | Un projet | Un projet par place, code partagé à organiser, chaque place publiée séparément |
+| Caméra, contrôles, réglages par manche | Changés par script selon la manche en cours | Chaque place a ses propres réglages |
+| Éliminés spectateurs | Simple : ils restent sur place | Il faut les téléporter aussi |
+
+**Cas courant des jeux en manches** : une place **lobby** (attente,
+matchmaking) qui téléporte un groupe vers un serveur réservé de la place
+**jeu**, où s'enchaînent toutes les manches. Une seule téléportation, au
+début.
+
+**Côté Unity** : changer de place n'est pas un `SceneManager.LoadScene`, c'est
+plutôt se déconnecter d'un serveur pour se reconnecter à un autre.
+
+**Une caméra et des contrôles par manche, dans une seule place** : le serveur
+annonce la manche en cours (par exemple un *Attribute* `Manche` posé sur
+`ReplicatedStorage`), et chaque client l'écoute
+(`GetAttributeChangedSignal("Manche")`) pour activer la bonne caméra
+(`BindToRenderStep` / `UnbindFromRenderStep`) et les bons réglages
+(`JumpHeight`, etc.). Les maps peuvent être rangées dans `ServerStorage` et
+placées dans `Workspace` au début de leur manche.
+
 ---
 
 ## 2. Rojo : le pont entre le PC et Studio
@@ -84,6 +116,47 @@ Cette correspondance est décrite dans `default.project.json`.
 | `LocalScript`    | Chez le joueur       | `.client.luau`  | `src/client/Camera.client.luau`  |
 | `ModuleScript`   | Appelé par d'autres  | `.luau`         | `src/shared/Config.luau`         |
 
+### Créer un nouveau script
+**Dans ce projet, un script se crée sur le PC, jamais dans Studio.**
+1. Lancer `rojo serve` dans le terminal et cliquer sur *Connect* dans le
+   plugin Rojo de Studio.
+2. Créer un fichier dans le bon dossier de `src/`, avec la bonne extension
+   (tableau ci-dessus), depuis l'éditeur de code ou le terminal, par exemple
+   `touch src/client/CameraAerienne.client.luau`.
+3. Enregistrer : le script apparaît aussitôt dans l'**Explorer** de Studio
+   (par exemple `StarterPlayer > StarterPlayerScripts > Client`).
+4. On écrit et modifie le code **uniquement dans le fichier du PC**. Dans
+   Studio, on se contente de le lire et de lancer le jeu.
+
+Le nom du fichier, sans l'extension, devient le nom du script dans Studio.
+
+### Voir son script synchronisé dans Studio
+1. **Rojo connecté** : `rojo serve` tourne dans le terminal, et le panneau du
+   plugin Rojo (onglet *Plugins* → *Rojo*) affiche l'état connecté. Sinon,
+   cliquer sur *Connect*.
+2. **Ouvrir l'Explorer** s'il est caché : onglet *View* → *Explorer*.
+3. **Déplier l'arborescence** avec les petites flèches :
+   `StarterPlayer` → `StarterPlayerScripts` → `Client` → le script (nom du
+   fichier sans l'extension, par exemple `Camera`).
+4. **Double-clic** pour l'ouvrir et vérifier son contenu. Ne pas le modifier
+   ici : Rojo l'écraserait.
+
+**Vérifier que la synchro est active** : ajouter une ligne dans le fichier du
+PC, enregistrer, et regarder le script changer aussitôt dans Studio.
+
+**Pendant le test (`F5`)**, le script n'est pas exécuté depuis
+`StarterPlayerScripts`. Les dossiers `Starter…` sont des **modèles** : au
+lancement, Roblox en copie le contenu dans chaque joueur. Le script qui tourne
+vraiment est dans `Players` → *ton nom* → `PlayerScripts` → `Client` →
+`Camera` (côté Unity : `StarterPlayerScripts` serait le prefab, `PlayerScripts`
+l'instance dans la scène). Les modifications faites pendant un test ne sont pas
+reprises : arrêter (`Shift + F5`) et relancer.
+
+**Pour info, la méthode Studio** (sans Rojo) : dans l'Explorer, survoler un
+conteneur (`ServerScriptService`, `StarterPlayerScripts`…) → bouton `+` →
+`Script`, `LocalScript` ou `ModuleScript`. Ici, à réserver aux essais
+jetables, hors des dossiers gérés par Rojo (voir les pièges ci-dessous).
+
 ### Vérifier soi-même (Rojo lancé, Studio connecté)
 1. Modifier `src/server/init.server.luau` → le script change aussitôt dans Studio ✅
 2. Modifier ce script dans Studio → le fichier du PC ne bouge pas ❌
@@ -94,6 +167,11 @@ Cette correspondance est décrite dans `default.project.json`.
 - **Script créé dans Studio à l'intérieur de `Server`, `Client` ou `Shared`** →
   ces dossiers sont le reflet exact de `src/`, donc Rojo peut le **supprimer**
   à la prochaine synchro. Le copier sur le PC avant (voir partie 3).
+- **Après suppression d'un fichier `init`** (`init.server.luau`…), l'ancien
+  script `Server` ou `Client` peut rester dans Studio **à côté** du nouveau
+  dossier du même nom, et continuer à s'exécuter (`Hello world, from
+  server!` dans Sortie). Rojo ne le gère plus : le supprimer à la main dans
+  l'Explorateur (le **script**, pas le dossier), puis enregistrer.
 - **`default.project.json` généré par `rojo init`** → il contient aussi une
   *Baseplate* (`Workspace`) et des réglages `Lighting` / `SoundService`, que Rojo
   réimpose à chaque synchro. Comme la scène se gère dans Studio, on retire ces
@@ -224,6 +302,49 @@ manager`). Au premier `push`, il ouvre une fenêtre ou le navigateur pour se
 connecter au compte. Le mot de passe du compte ne marche pas directement dans
 le terminal (GitHub l'interdit depuis 2021).
 
+#### Se connecter avec une clé SSH (recommandé)
+Une **clé SSH** est une paire de fichiers :
+- `~/.ssh/id_ed25519` → **clé privée**, reste sur le PC, ne se donne **jamais**
+  à personne (ni copiée, ni envoyée, ni mise dans Git) ;
+- `~/.ssh/id_ed25519.pub` → **clé publique**, celle qu'on donne à GitHub.
+
+GitHub reconnaît ensuite le PC sans mot de passe.
+
+1. Créer la clé (garder l'emplacement proposé, choisir une phrase de passe) :
+   ```bash
+   ssh-keygen -t ed25519 -C "email-du-compte-github"
+   ```
+   `-C` n'est qu'une **étiquette** collée à la fin de la clé, pour la
+   reconnaître : elle ne sert pas à se connecter. On met l'email du compte
+   GitHub (un Gmail convient), mais `"PC de Boris"` marcherait aussi.
+2. Afficher la clé **publique** et la copier :
+   ```bash
+   cat ~/.ssh/id_ed25519.pub
+   ```
+3. GitHub → photo de profil → **Settings → SSH and GPG keys → New SSH key**.
+   Titre : le nom du PC. Type : *Authentication Key*. Coller, valider.
+4. Tester :
+   ```bash
+   ssh -T git@github.com
+   ```
+   La première fois, SSH demande si on fait confiance au serveur et affiche son
+   empreinte (*fingerprint*) : la comparer avec celle publiée par GitHub
+   (https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints),
+   puis répondre `yes`. Réponse attendue : `Hi <compte>! You've successfully
+   authenticated…`
+5. Passer le dépôt de l'adresse HTTPS à l'adresse SSH :
+   ```bash
+   git remote set-url origin git@github.com:<compte>/<depot>.git
+   git remote -v
+   ```
+
+Sur Ubuntu, le trousseau de GNOME retient la phrase de passe : elle n'est
+demandée qu'une fois par session.
+
+**Sans clé** : avec l'adresse HTTPS, *Git Credential Manager* ouvre le
+navigateur pour se connecter. Ça marche aussi ; la clé SSH évite juste cette
+étape.
+
 **Si le push est refusé** (`rejected`, `fetch first`) : le dépôt en ligne
 n'était pas vide. Récupérer son contenu puis renvoyer :
 ```bash
@@ -293,12 +414,251 @@ manette. Le travail consiste à **régler** ce qui existe plutôt qu'à tout rec
   les boutons.
 - **Controls** : sprint ? double saut ? Compatible PC, mobile et manette.
 
+Les choix faits pour la manche 1 sont dans `3C_MANCHE1.md`.
+
+### Les contrôles fournis par Roblox
+Sans rien coder, le personnage se déplace déjà sur les trois plateformes :
+
+| Plateforme | Se déplacer | Sauter |
+|---|---|---|
+| Clavier | `W` `A` `S` `D` ; flèches ↑ ↓ (voir ci-dessous pour ← →) | `Espace` |
+| Manette | Stick gauche | Bouton `A` (Xbox) / `✕` (PlayStation) |
+| Mobile | Joystick virtuel à gauche | Bouton à l'écran, à droite |
+
+Une manette branchée est détectée automatiquement, et le joueur peut passer
+du clavier à la manette en cours de partie.
+
+**Clavier AZERTY** : Roblox repère les touches par leur **position** sur le
+clavier, pas par la lettre imprimée. `W A S D` correspond donc à `Z Q S D`
+sur un clavier français, sans rien régler. Pour afficher la bonne lettre dans
+une interface (« appuie sur Z »), utiliser
+`UserInputService:GetStringForKeyCode(Enum.KeyCode.W)`, qui renvoie la lettre
+selon le clavier du joueur.
+
+### Les flèches du clavier ne déplacent pas le personnage
+Normalement, dans les contrôles par défaut, **↑ et ↓ font avancer et
+reculer**, mais **← et → font tourner la caméra** au lieu de déplacer le
+personnage. Avec notre caméra `Scriptable` (manche 1), ← et → ne font donc
+plus rien du tout.
+
+Si ↑ et ↓ ne marchent pas non plus, vérifier ce que Roblox reçoit avec un
+`LocalScript` temporaire :
+```lua
+local UserInputService = game:GetService("UserInputService")
+
+UserInputService.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Keyboard then
+		print(input.KeyCode)
+	end
+end)
+```
+Appuyer sur les flèches et lire **Output** :
+- `Enum.KeyCode.Up`, `Down`, `Left`, `Right` : Roblox reçoit bien les
+  flèches, c'est le comportement par défaut décrit au-dessus ;
+- `Enum.KeyCode.KeypadEight`, `KeypadTwo`… : les flèches arrivent comme des
+  touches du pavé numérique. Problème de Wine/Vinegar (Linux), pas du jeu :
+  les joueurs sous Windows ou Mac ne l'auront pas ;
+- rien du tout : la touche n'atteint pas Roblox (Wine, ou fenêtre de jeu sans
+  le focus).
+
+Supprimer le script de test ensuite.
+
+**Pas de réglage sans script** : ni le menu du joueur (`Échap` →
+*Settings*), ni les propriétés de `StarterPlayer` ne permettent de changer les
+touches de déplacement. Roblox ne propose pas de reconfiguration des touches ;
+les jeux qui le font ont leur propre menu, codé par le développeur. Pour que
+← → déplacent le personnage, il faut un script (voir ci-dessous).
+
+### Ajouter les flèches ← → au déplacement
+Idée : ne pas réécrire les contrôles de Roblox, mais **passer juste après
+eux** à chaque image et compléter la direction quand une flèche est enfoncée.
+
+| Notion | Rôle |
+|---|---|
+| `require(module)` | Charge un `ModuleScript` et renvoie ce qu'il expose. `PlayerModule` en est un |
+| `PlayerModule:GetControls()` | Renvoie le `ControlModule` (les contrôles de Roblox) |
+| `controles:GetMoveVector()` | Direction voulue par les contrôles de Roblox à cette image (`ZQSD`, stick, joystick). `X` = droite, `Z` = `-1` vers l'avant, relatif à la caméra |
+| `UserInputService:IsKeyDown(Enum.KeyCode.Left)` | La touche est-elle enfoncée en ce moment ? |
+| `UserInputService:GetFocusedTextBox()` | Le joueur écrit-il dans un champ texte (chat) ? Si oui, ignorer les flèches |
+| `joueur:Move(direction, true)` | Fait marcher le personnage dans `direction`, relative à la caméra (`true`) |
+| Priorité `Enum.RenderPriority.Input.Value + 1` | Le `ControlModule` envoie sa direction à la priorité `Input` : passer juste après pour avoir le dernier mot |
+
+Raisonnement, à chaque image :
+1. Si le joueur écrit dans le chat : ne rien faire.
+2. Additionner les directions des flèches enfoncées (↑ = `(0, 0, -1)`,
+   ↓ = `(0, 0, 1)`, ← = `(-1, 0, 0)`, → = `(1, 0, 0)`).
+3. Aucune flèche : ne rien faire, les contrôles de Roblox s'appliquent seuls.
+4. Sinon : direction = `GetMoveVector()` + flèches. Si sa longueur
+   (`.Magnitude`) dépasse 1, la ramener à 1 (`.Unit`) : en diagonale, ou si
+   ↑ est compté deux fois (Roblox gère déjà ↑ ↓), le personnage n'ira pas
+   plus vite.
+5. `joueur:Move(direction, true)`.
+
+Associer chaque touche à sa direction avec une **table** (un dictionnaire) :
+```lua
+local DIRECTIONS_FLECHES = {
+	[Enum.KeyCode.Up] = Vector3.new(0, 0, -1),
+	[Enum.KeyCode.Down] = Vector3.new(0, 0, 1),
+	[Enum.KeyCode.Left] = Vector3.new(-1, 0, 0),
+	[Enum.KeyCode.Right] = Vector3.new(1, 0, 0),
+}
+
+for touche, direction in DIRECTIONS_FLECHES do
+	-- touche = la clé, direction = la valeur
+end
+```
+
+Avec la caméra par défaut (autres manches), ← → continueraient aussi de
+tourner la caméra : ce script est à réserver à la manche 1, ou à compléter.
+
+### Régler la vitesse de marche
+La vitesse est la propriété **`WalkSpeed`** du `Humanoid`, en studs par
+seconde (défaut : **16**). Même logique que le saut :
+
+| Méthode | Comment | Quand |
+|---|---|---|
+| Sans script | `StarterPlayer` → *Properties* → `CharacterWalkSpeed` | Vaut pour toute la place |
+| Script serveur | `humanoid.WalkSpeed = VITESSE_MARCHE` dans la fonction appelée à chaque apparition (même schéma que `ReglagesPersonnage`) | Réglable manche par manche : la bonne méthode ici |
+| Essai en direct | Pendant un test (`F5`) : Explorer → `Workspace` → ton personnage → `Humanoid` → modifier `WalkSpeed` dans *Properties* | Pour **calibrer** sans relancer : on essaie des valeurs, puis on reporte la bonne dans le script |
+
+Pour régler la vitesse **depuis l'éditeur** sans toucher au code : un
+*Attribute* lu par le script (voir partie 11).
+
+L'essai en direct n'est pas enregistré : il disparaît à l'arrêt du test.
+Côté serveur, la valeur posée est vue par tous les joueurs, et un joueur ne
+peut pas l'augmenter pour lui-même (sauf triche, que le serveur devra
+surveiller plus tard).
+
+### Qui gère les contrôles : le `PlayerModule`
+Au lancement, Roblox ajoute dans les `PlayerScripts` de chaque joueur un
+script **`PlayerModule`**, avec deux parties :
+- **`ControlModule`** : lit le clavier, la manette ou l'écran tactile, choisit
+  le bon mode selon le **dernier appareil utilisé**, affiche le joystick et le
+  bouton de saut sur mobile, et transmet la direction au `Humanoid`
+  (`Humanoid:Move`). La direction est calculée **par rapport à la caméra** :
+  avec la caméra fixe de la manche 1, haut = nord.
+- **`CameraModule`** : la caméra par défaut (ignorée quand notre script met la
+  caméra en `Scriptable`).
+
+Visible pendant un test : `Players` → ton nom → `PlayerScripts` →
+`PlayerModule`. ⚠️ Un script nommé `PlayerModule` placé dans
+`StarterPlayerScripts` **remplace** celui de Roblox (avec toutes ses
+commandes) : éviter ce nom.
+
+### Les paramètres du joueur
+Dans le menu Roblox (`Échap` → *Settings*), chaque joueur peut choisir son
+**mode de déplacement** (clavier ou *Click to Move* sur ordinateur, type de
+joystick sur mobile) et son **mode de caméra**. Ces choix ne s'appliquent que
+si le jeu laisse la propriété correspondante de `StarterPlayer` sur
+`UserChoice` (valeur par défaut). Une autre valeur **impose** le mode à tout
+le monde, et le menu indique que le choix est fixé par le développeur
+(*Set by Developer*).
+
+### Régler les contrôles sans script : propriétés de `StarterPlayer`
+| Propriété | Effet |
+|---|---|
+| `DevComputerMovementMode` | Mode de déplacement sur ordinateur. `KeyboardMouse` retire le *Click to Move* (cliquer au sol pour que le personnage y aille seul). Par défaut `UserChoice` : le joueur choisit dans ses paramètres Roblox. |
+| `DevTouchMovementMode` | Joystick mobile. `DynamicThumbstick` : il apparaît là où le pouce se pose. `Thumbstick` : cercle fixe en bas à gauche. Par défaut `UserChoice`. |
+| `EnableMouseLockOption` | `false` retire le *Shift Lock* (verrouillage de la souris au centre de l'écran avec `Shift`). |
+
+### Bloquer le saut
+Le saut dépend de la **hauteur de saut** du `Humanoid` : à 0, le personnage
+ne décolle plus, et le bouton de saut disparaît sur mobile. Selon la case
+`UseJumpPower`, Roblox lit soit `JumpHeight` (hauteur en studs, défaut 7,2),
+soit `JumpPower` (force, défaut 50).
+
+**Méthode 1, sans script : propriétés de `StarterPlayer`** (appliquées à
+chaque personnage qui apparaît)
+1. Explorer → clic sur `StarterPlayer`.
+2. Fenêtre *Properties* (onglet *View* → *Properties* si elle est cachée),
+   section **Character** :
+   - regarder `CharacterUseJumpPower` : décochée → mettre
+     `CharacterJumpHeight` à `0` ; cochée → mettre `CharacterJumpPower` à `0`.
+     Mettre les deux à 0 évite de se tromper.
+3. Enregistrer la place (*File → Save to Roblox*) : ce réglage fait partie
+   de la place, pas des fichiers du projet. Rojo n'y touche pas, car
+   `default.project.json` ne déclare pas de `$properties` pour
+   `StarterPlayer`.
+
+⚠️ Ce réglage vaut pour **toute la place**. Si les 4 manches sont dans la
+même place, la manche 3 (obby) a besoin du saut : il faudra alors passer à la
+méthode 2.
+
+**Méthode 2, par script : réglage manche par manche**
+Côté serveur, mettre `humanoid.JumpHeight = 0` sur chaque personnage au début
+de la manche 1, et remettre la valeur normale pour la manche 3. Le serveur
+est le bon endroit : la valeur est vue par tout le monde, et un joueur ne peut
+pas la remettre lui-même. Le personnage étant recréé à chaque apparition, il
+faut aussi l'appliquer aux nouveaux personnages (`player.CharacterAdded`).
+Exemple dans le projet : `src/server/ReglagesPersonnage.server.luau`.
+
+**Le schéma « chaque personnage de chaque joueur »** (à réutiliser pour
+tout réglage de personnage côté serveur) :
+- `Players.PlayerAdded` : un joueur arrive → on écoute son `CharacterAdded` ;
+- `CharacterAdded` : un personnage apparaît (arrivée, *Reset*, réapparition)
+  → on applique le réglage ;
+- on traite aussi les joueurs et personnages **déjà présents** au démarrage du
+  script (`Players:GetPlayers()`, `joueur.Character`) : dans Studio, le
+  joueur peut arriver avant que le script ne tourne ;
+- `personnage:WaitForChild("Humanoid")` attend que le `Humanoid` existe ;
+- `UseJumpPower = false` force Roblox à lire `JumpHeight`.
+
+**Pourquoi la boucle *et* `PlayerAdded` ?** Ils ne couvrent pas les mêmes
+joueurs :
+- la boucle `for ... in Players:GetPlayers()` s'exécute **une seule fois**, au
+  démarrage du script, sur les joueurs présents **à cet instant**, puis elle
+  se termine. Elle n'attend personne ;
+- `PlayerAdded:Connect(...)` ne fait rien tout de suite : il enregistre la
+  fonction, que Roblox appellera pour **chaque joueur qui arrivera ensuite**.
+
+Sur un vrai serveur, le script démarre avant tout le monde : la boucle ne
+trouve personne et c'est `PlayerAdded` qui fait tout le travail. Dans Studio,
+le joueur peut arriver avant : c'est la boucle qui le rattrape.
+
+**Ordre** : brancher `PlayerAdded` **avant** la boucle. Dans l'autre sens, un
+joueur qui arriverait entre la fin de la boucle et le branchement ne serait
+vu par aucun des deux.
+
+Côté Unity : la boucle ressemble à un `FindObjectsOfType` dans `Start()`
+(ce qui existe déjà), `PlayerAdded` à un abonnement à un événement (ce qui
+arrivera).
+
+**Tester** : `F5`, `Espace` ne fait plus rien. Pour le mobile : onglet
+*Test* → *Device* (émulateur), choisir un téléphone et vérifier que le bouton
+de saut a disparu.
+
 ---
 
 ## 8. Studio : naviguer dans la scène et raccourcis clavier
 
 La liste complète (et modifiable) des raccourcis est dans Studio :
 **File → Advanced → Customize Shortcuts**. En cas de doute, c'est la référence.
+
+### Studio en français : correspondance des noms
+Ce guide et la documentation Roblox utilisent les noms **anglais**. Studio
+de l'utilisateur est **en français**. Traductions probables, **à confirmer**
+(corriger ce tableau avec les libellés réels au fur et à mesure) :
+
+| Anglais (guide, docs) | Français (Studio) | Confirmé |
+|---|---|---|
+| *File* | Fichier | |
+| *Save to Roblox* | Enregistrer sur Roblox | |
+| *Studio Settings* | Paramètres de Studio | |
+| *Game Settings* | Paramètres du jeu | |
+| *View* (onglet) | Affichage | |
+| *Explorer* | Explorateur | |
+| *Properties* | Propriétés | |
+| *Output* | Sortie | |
+| *Attributes* / *Add Attribute* | Attributs / Ajouter un attribut | |
+| *Test* (onglet) | Test | |
+| *Play* (`F5`) / *Stop* (`Shift + F5`) | Jouer / Arrêter | |
+| *Clients and Servers* | Clients et serveurs | |
+| *Device* (émulateur) | Appareil | |
+| *Developer Console* (`F9`) | Console du développeur | |
+
+Les noms des objets et des propriétés (`Workspace`, `StarterPlayer`,
+`WalkSpeed`, `Humanoid`…) et le code restent en anglais dans toutes les
+langues.
 
 ### Se déplacer dans la scène (caméra de Studio)
 Cliquer d'abord dans la vue 3D pour qu'elle ait le focus.
@@ -429,6 +789,178 @@ c'est possible avant de donner les points.
 - *Test → Clients and Servers* : un serveur et **plusieurs** clients dans des
   fenêtres séparées, pour tester à plusieurs.
 
+### Les services : les grands dossiers de l'Explorateur
+Les dossiers du premier niveau de l'Explorateur sont des **services** : des
+conteneurs fournis par Roblox, chacun avec ses règles (qui le voit, est-ce que
+les scripts qui s'y trouvent s'exécutent).
+
+| Service | Contenu | Serveur le voit | Clients le voient | Scripts exécutés ? | Côté Unity |
+|---|---|---|---|---|---|
+| `Workspace` | Le **monde 3D** : map, décor, personnages, boutons de candidature | Oui | Oui | `Script` oui | La hiérarchie de la scène |
+| `ServerScriptService` | Les **scripts serveur** (`src/server/`) | Oui | **Non** | `Script` oui | Les scripts « managers » côté serveur |
+| `ServerStorage` | Des **objets rangés** pour le serveur : maps des autres manches, modèles à cloner, réglages (`Configuration`) | Oui | **Non** | **Non** : rien n'y tourne | Des prefabs / ressources pas encore instanciés |
+| `ReplicatedStorage` | Ce qui sert **aux deux côtés** : modules partagés (`src/shared/`), `RemoteEvent`, objets à afficher chez les clients | Oui | Oui | **Non** (modules chargés avec `require`) | Ressources partagées |
+| `StarterPlayer` | **Réglages des joueurs** (propriétés : vitesse, saut, caméra, contrôles) + deux dossiers modèles | Oui | Oui | Non (copiés ailleurs) | Le prefab du joueur |
+| ↳ `StarterPlayerScripts` | `LocalScript` copiés **une fois** dans chaque joueur (`src/client/`) | | | Après copie | |
+| ↳ `StarterCharacterScripts` | Scripts copiés dans le **personnage** à chaque apparition | | | Après copie | |
+| `StarterGui` | Interface (écrans, boutons) copiée dans chaque joueur | Oui | Oui | Après copie | Les Canvas UI |
+| `Players` | Les **joueurs connectés** (vide en mode édition) | Oui | Oui | — | — |
+| `Lighting`, `SoundService` | Éclairage, ciel ; réglages du son | Oui | Oui | — | Lighting Settings, Audio |
+
+À retenir :
+- **« Server »** dans le nom = invisible pour les joueurs : sûr pour le code
+  et les réglages qu'un tricheur ne doit pas lire.
+- **« Storage »** dans le nom = on y range, rien n'y tourne.
+- **« Starter »** dans le nom = modèle copié dans chaque joueur ou personnage.
+
+### `StarterPlayer`, `StarterPlayerScripts` et `StarterCharacterScripts` en détail
+
+#### Vue d'ensemble
+```
+StarterPlayer                    ← réglages des joueurs (propriétés)
+├─ StarterPlayerScripts          ← modèle copié UNE FOIS dans chaque joueur
+│  └─ Client  (src/client/)
+│     └─ Camera
+└─ StarterCharacterScripts       ← modèle copié dans CHAQUE personnage, à chaque apparition
+```
+Rien ne s'exécute dans `StarterPlayer` lui-même : ses deux dossiers sont des
+**modèles**. Roblox copie leur contenu ailleurs, et c'est la **copie** qui
+tourne.
+
+#### `StarterPlayer` : les réglages des joueurs
+Ses propriétés (fenêtre **Propriétés**) sont appliquées à chaque joueur et à
+chaque personnage qui apparaît. Sans script, mais valables pour **toute la
+place**.
+
+| Propriété | Effet | Défaut |
+|---|---|---|
+| `CharacterWalkSpeed` | Vitesse de marche (studs/s) | 16 |
+| `CharacterUseJumpPower` | Saut réglé par `JumpPower` (coché) ou `JumpHeight` (décoché) | selon la place |
+| `CharacterJumpHeight` / `CharacterJumpPower` | Hauteur / force du saut (0 = pas de saut) | 7,2 / 50 |
+| `AutoJumpEnabled` | Saut automatique devant un obstacle (mobile) | coché |
+| `LoadCharacterAppearance` | Charger l'avatar du joueur (décoché = personnage gris par défaut) | coché |
+| `CameraMode` | `Classic` (3e personne) ou `LockFirstPerson` | `Classic` |
+| `CameraMinZoomDistance` / `CameraMaxZoomDistance` | Bornes du zoom de la caméra par défaut | 0,5 / 128 |
+| `DevComputerMovementMode` / `DevTouchMovementMode` | Mode de déplacement (clavier, *Click to Move*, type de joystick) ; `UserChoice` = au choix du joueur | `UserChoice` |
+| `DevComputerCameraMovementMode` / `DevTouchCameraMovementMode` | Mode de caméra par défaut | `UserChoice` |
+| `EnableMouseLockOption` | Autoriser le *Shift Lock* | coché |
+| `NameDisplayDistance` / `HealthDisplayDistance` | Distance d'affichage du nom / de la barre de vie au-dessus des têtes (0 = jamais) | 100 |
+
+Deux objets spéciaux, à placer directement dans `StarterPlayer` :
+- un modèle nommé **`StarterCharacter`** remplace l'avatar de **tous** les
+  joueurs par ce modèle (tout le monde a le même corps) ;
+- un `Humanoid` nommé **`StarterHumanoid`** sert de modèle au `Humanoid` de
+  chaque personnage (vitesse, saut, vie…).
+
+Pour la manche 1 (avatar du joueur + tenue de bureau, P3), on garde les
+avatars : pas de `StarterCharacter`.
+
+#### Cycle de vie : qui est copié quand
+```
+Le joueur rejoint la partie
+  └─ StarterPlayerScripts  ──copie──►  Players › joueur › PlayerScripts   (une seule fois)
+
+Le personnage apparaît
+  └─ StarterCharacterScripts ──copie──►  Workspace › personnage            (copie n° 1)
+
+Le personnage meurt / Reset
+  ├─ l'ancien personnage est détruit, avec ses scripts
+  └─ le nouveau personnage apparaît
+       └─ StarterCharacterScripts ──copie──►  Workspace › personnage       (copie n° 2, relancée de zéro)
+
+Pendant tout ce temps, les scripts de PlayerScripts continuent de tourner.
+```
+
+#### Comparaison
+| | `StarterPlayerScripts` | `StarterCharacterScripts` |
+|---|---|---|
+| Copié dans | Le **joueur** : `Players` → nom → `PlayerScripts` | Le **personnage** : `Workspace` → nom du joueur |
+| Quand | **Une fois**, à l'arrivée du joueur | **À chaque apparition** du personnage |
+| À la mort / au *Reset* | Continue de tourner, garde ses variables | Détruit avec le personnage, puis recopié et relancé de zéro |
+| `LocalScript` | ✅ S'exécute chez le joueur | ✅ S'exécute chez le joueur |
+| `Script` (serveur) | ❌ Ne s'exécute pas | ✅ S'exécute sur le serveur (le personnage est dans `Workspace`) |
+| Accès au personnage | `Players.LocalPlayer.Character` (peut valoir `nil`) + `CharacterAdded` à chaque apparition | Il est autour du script : `script.Parent` (voir piège Rojo) |
+| Gérer la réapparition | À faire soi-même (comme la caméra : détecter une nouvelle `HumanoidRootPart`) | Rien à faire : le script repart de zéro avec le nouveau corps |
+| Côté Unity | Un gestionnaire qui survit toute la partie | Un composant posé sur le prefab du joueur, détruit et réinstancié avec lui |
+
+#### Client ou serveur : ce n'est pas le dossier qui décide
+Erreur fréquente : croire que `StarterCharacterScripts` = serveur et
+`StarterPlayerScripts` = client. Deux questions **indépendantes** :
+- **le type de script** décide **où** il s'exécute : `LocalScript` →
+  client, `Script` → serveur ;
+- **le dossier** décide **combien de temps** il vit : toute la partie
+  (joueur) ou le temps d'un personnage.
+
+| | Client (`LocalScript`) | Serveur (`Script`) |
+|---|---|---|
+| **Toute la partie** | `StarterPlayerScripts` | `ServerScriptService` |
+| **Le temps d'un personnage** | `StarterCharacterScripts` | `StarterCharacterScripts`, ou `ServerScriptService` + `CharacterAdded` |
+
+Un `Script` serveur dans `StarterCharacterScripts` est copié dans **chaque**
+personnage : 16 joueurs = 16 copies sur le serveur. Pour une règle commune à
+tous, on préfère **un seul** script dans `ServerScriptService` qui parcourt les
+joueurs (comme `ReglagesPersonnage`).
+
+#### Ce que Roblox y met déjà
+| Où, pendant la partie | Script de Roblox | Rôle |
+|---|---|---|
+| `PlayerScripts` | `PlayerModule` | Caméra (`CameraModule`) et contrôles (`ControlModule`) par défaut |
+| `PlayerScripts` | `RbxCharacterSounds` | Sons du personnage (pas, saut…) |
+| Personnage | `Animate` | Animations (marche, course, inactivité, emotes) |
+| Personnage | `Health` | Régénération de la vie |
+
+Placer dans `StarterPlayerScripts` ou `StarterCharacterScripts` un script
+portant **le même nom** que l'un d'eux **remplace** celui de Roblox. Utile
+pour personnaliser les animations (`Animate`) ; à éviter par accident :
+un script nommé `PlayerModule` supprime toute la caméra et tous les contrôles.
+
+#### Lequel choisir ?
+- Ça doit **durer toute la partie**, ou ça concerne le **joueur** (caméra,
+  interface, contrôles, sons d'ambiance) → `StarterPlayerScripts`.
+- Ça concerne **ce corps-là** et ça doit repartir de zéro à chaque
+  apparition (effet attaché au personnage, animation, son de pas) →
+  `StarterCharacterScripts`.
+- Ça concerne **tous les joueurs** et ça doit être sûr (règles, réglages
+  imposés, scores) → un `Script` dans `ServerScriptService`, qui parcourt les
+  joueurs (`PlayerAdded`, `CharacterAdded`).
+
+Exemples du projet :
+
+| Besoin | Où | Pourquoi |
+|---|---|---|
+| Caméra aérienne (manche 1) | `StarterPlayerScripts` | Dure toute la partie, se recale elle-même |
+| Flèches ← → (K6) | `StarterPlayerScripts` | Contrôles du joueur, toute la partie |
+| Saut bloqué, vitesse (K2, P6) | `ServerScriptService` | Imposé à tous, le joueur ne doit pas pouvoir le changer |
+| Signe « c'est moi » (C6 : contour, cercle au sol) | `StarterCharacterScripts` (`LocalScript`) | Visible par le joueur seul, attaché à son corps, recréé à chaque apparition |
+| Animations de joie / dépit (3.6) | `StarterCharacterScripts` (`Animate` personnalisé) ou script client | Liées au corps |
+
+#### Voir les copies pendant un test
+- `Players` → ton nom → `PlayerScripts` → `Client` → `Camera`
+- `Workspace` → ton nom (le personnage) → `Animate`, `Health` et les copies
+  de `StarterCharacterScripts`
+
+Modifier ces copies pendant un test ne sert à rien : elles sont recréées au
+prochain lancement (ou à la prochaine apparition).
+
+#### Avec Rojo
+Seul `StarterPlayerScripts` est relié à `src/client/` pour l'instant. Pour
+utiliser `StarterCharacterScripts`, ajouter une entrée dans
+`default.project.json` :
+```json
+"StarterPlayer": {
+  "StarterPlayerScripts": {
+    "Client": { "$path": "src/client" }
+  },
+  "StarterCharacterScripts": {
+    "Character": { "$path": "src/character" }
+  }
+}
+```
+⚠️ **Piège** : Rojo crée un **dossier** `Character` qui sera copié dans le
+personnage. Le parent d'un script de `src/character/` est donc ce dossier, pas
+le personnage : utiliser `script.Parent.Parent`, ou plus sûr
+`script:FindFirstAncestorOfClass("Model")`.
+
 ### Pour la manche 1
 | Côté serveur                                   | Côté client                                 |
 |------------------------------------------------|---------------------------------------------|
@@ -447,6 +979,29 @@ La caméra, c'est ce que voit **un** joueur → côté **client** → un
 `src/client/CameraAerienne.client.luau` (voir la note sur les fichiers `init`,
 partie 2).
 
+### Et sans script ?
+Les propriétés de `StarterPlayer` (section *Camera*) règlent la caméra de
+Roblox, mais ne permettent pas la caméra de la manche 1 :
+
+| Propriété | Ce qu'elle permet | Pour la manche 1 |
+|---|---|---|
+| `CameraMinZoomDistance` / `CameraMaxZoomDistance` | Bornes du zoom. Les deux à la même valeur = **distance fixe** | ✅ Zoom fixe (C2) |
+| `CameraMode` | `Classic` (3e personne) ou `LockFirstPerson` | — |
+| `DevComputerCameraMovementMode` / `DevTouchCameraMovementMode` | `Classic` (le joueur tourne la caméra), `Follow` (la caméra se replace derrière le personnage), `Orbital`… | ❌ Aucun mode n'impose un angle et une orientation fixes |
+| `DevCameraOcclusionMode` | `Zoom` (la caméra avance devant un mur) ou `Invisicam` (les murs deviennent transparents) | — |
+| `EnableMouseLockOption` | Active ou non le *Shift Lock* | — |
+
+Ce qui manque sans script : **angle de plongée fixe** (C3), **orientation
+fixe** (C1 : le joueur pourrait toujours tourner la caméra au clic droit ou au
+stick droit), champ de vision, douceur du suivi. La caméra de Roblox suit
+aussi le personnage en hauteur.
+
+Le mode `Orbital` s'en approche (hauteur et angle réglables, rotation
+limitable), mais ses réglages se posent sous forme d'objets *Value* dans la
+caméra du joueur, qui n'existe que pendant la partie : il faut quand même un
+script. Un script, c'est aussi la possibilité de changer de caméra à chaque
+manche.
+
 ### Les notions à connaître
 | Notion | Ce que c'est |
 |---|---|
@@ -460,59 +1015,373 @@ partie 2).
 | `RunService:BindToRenderStep(nom, priorité, fonction)` | Appelle `fonction(dt)` **à chaque image**, juste avant l'affichage. `dt` = temps écoulé depuis l'image précédente |
 | `Enum.RenderPriority.Camera.Value + 1` | Priorité : passer **juste après** la caméra de Roblox, pour avoir le dernier mot |
 
-### Le raisonnement
-À chaque image :
-1. Trouver le personnage, puis sa `HumanoidRootPart`. Si elle n'existe pas
-   encore : ne rien faire pour cette image.
-2. Mettre la caméra en `Scriptable`.
-3. Position de la caméra = position du personnage + un décalage
-   `Vector3.new(0, HAUTEUR, RECUL)` (au-dessus et un peu en arrière).
-4. Orienter la caméra pour qu'elle regarde le personnage avec `CFrame.lookAt`.
+### Les réglages décidés (`3C_MANCHE1.md`, partie 1)
+| Réglage | Valeur | Dans le script |
+|---|---|---|
+| Angle de plongée | 60° | Constante `ANGLE` |
+| Distance caméra → personnage | 55 studs | Constante `DISTANCE` |
+| Champ de vision | 50° | `camera.FieldOfView` |
+| Vitesse de rattrapage | 10 | Constante utilisée dans le lissage |
+| Rotation, zoom | Interdits | Rien à faire : en `Scriptable`, Roblox ignore ces commandes |
 
-### Squelette à compléter
-```lua
--- 1. Récupérer les services Players et RunService (game:GetService)
--- 2. Réglages : HAUTEUR et RECUL (en studs)
--- 3. Récupérer le joueur local et la caméra
--- 4. Fonction appelée à chaque image :
---      a. personnage → HumanoidRootPart (sinon : return)
---      b. CameraType = Scriptable
---      c. position caméra = position perso + décalage
---      d. camera.CFrame = CFrame.lookAt(position caméra, position perso)
--- 5. Brancher la fonction avec BindToRenderStep
+Regrouper ces valeurs **en haut du script**, en constantes (noms en
+MAJUSCULES) : pour calibrer, on ne touche qu'à ces lignes.
+
+### De l'angle et de la distance au décalage (trigonométrie)
+La caméra est sur un triangle rectangle dont la distance est l'hypoténuse :
 ```
+   caméra ●
+          |\
+ hauteur  | \  DISTANCE
+          |  \
+          |___\ ANGLE
+          recul  personnage
+```
+- `hauteur = DISTANCE * math.sin(angle)` → 55 × sin 60° ≈ 47,6
+- `recul   = DISTANCE * math.cos(angle)` → 55 × cos 60° = 27,5
+- Les fonctions `math.sin` / `math.cos` attendent des **radians** :
+  convertir avec `math.rad(60)`.
+- Décalage = `Vector3.new(0, hauteur, recul)`. Il ne change jamais : le
+  calculer **une seule fois**, hors de la fonction appelée à chaque image.
+
+Avec un recul vers `+Z`, la caméra regarde vers `-Z` : **le haut de l'écran
+(le « nord ») est le côté `-Z` de la map**. À savoir pour construire l'arène.
+
+### Le raisonnement, à chaque image
+1. Trouver le personnage, puis sa `HumanoidRootPart`. Absente : ne rien
+   faire pour cette image (`return`).
+2. `CameraType = Scriptable` et `FieldOfView = 50`. Les remettre à chaque
+   image ne coûte rien et évite que Roblox reprenne la main (à la
+   réapparition par exemple).
+3. **Point voulu** = position du personnage en X et Z, mais avec une hauteur
+   fixe (relevée à l'apparition) : l'image ne bouge pas en hauteur.
+4. **Nouveau personnage ?** (la `HumanoidRootPart` n'est plus la même
+   qu'à l'image précédente) → le point suivi saute directement sur le point
+   voulu. **Sinon** → il s'en rapproche d'une fraction :
+   `pointSuivi = pointSuivi:Lerp(pointVoulu, alpha)` avec
+   `alpha = 1 - math.exp(-VITESSE * dt)`.
+5. `camera.CFrame = CFrame.lookAt(pointSuivi + DECALAGE, pointSuivi)`.
+
+Les variables qui doivent **survivre d'une image à l'autre** (point suivi,
+`HumanoidRootPart` suivie, hauteur) sont déclarées **hors** de la fonction,
+au niveau du script.
+
+### Pourquoi `1 - math.exp(-VITESSE * dt)` ?
+Un `alpha` fixe (par exemple `0.1`) ferait suivre la caméra plus vite à
+120 images/s qu'à 30. Avec l'exponentielle, la douceur est la même quel que
+soit l'ordinateur. Plus `VITESSE` est grande, plus la caméra colle au
+personnage.
 
 ### Pièges
-- **`RECUL` ne doit pas valoir 0** : une caméra pile à la verticale qui
-  regarde vers le bas n'a pas de « haut » défini, l'image peut tourner
-  n'importe comment. Un petit recul donne aussi une vue plus lisible.
+- **`recul` ne doit pas valoir 0** (angle de 90°) : une caméra pile à la
+  verticale qui regarde vers le bas n'a pas de « haut » défini, l'image peut
+  tourner n'importe comment.
 - **Sens des touches** : Roblox déplace le personnage par rapport à la
-  caméra. Avec un recul vers `+Z`, la caméra regarde vers `-Z`, donc
-  « avancer » = monter à l'écran. Si on change de côté, les touches suivent.
+  caméra. Avec la caméra côté `+Z`, « avancer » = aller vers `-Z` = monter
+  à l'écran.
 - Utiliser `FindFirstChild("HumanoidRootPart")` plutôt que
   `.HumanoidRootPart` : si la pièce n'existe pas encore, on obtient `nil`
   au lieu d'une erreur.
+- `joueur.Character` peut valoir `nil` : écrire
+  `local racine = personnage and personnage:FindFirstChild(...)`.
+- **`attempt to index nil with 'Lerp'`** dans Output, à chaque image : le
+  `pointSuivi` vaut encore `nil` (sa valeur de départ) quand on appelle
+  `:Lerp` dessus. C'est le recalage à l'apparition qui lui donne sa première
+  valeur : il doit passer **avant** le rapprochement doux.
+- **Oublier `CameraType = Scriptable`** : la caméra de Roblox continue de
+  tourner à côté de la nôtre (clic droit, molette), et le champ de vision reste
+  à 70°.
+- **Hauteur fixe** : si l'arène a un jour des niveaux ou des rampes, la
+  caméra ne suivra pas. Il faudra alors suivre `Y` avec un lissage plus lent.
 
-### Améliorations (une fois que ça marche)
-- **Réglages** : `camera.FieldOfView` (angle de vue, en degrés) pour un effet
-  plus ou moins zoomé.
-- **Mouvement doux** : au lieu de coller exactement au personnage, avancer
-  d'une fraction vers lui à chaque image avec `Vector3:Lerp(cible, alpha)`.
-  `alpha = 1 - math.exp(-vitesse * dt)` donne la même douceur quel que soit
-  le nombre d'images par seconde.
-- **Réapparition** : avec le mouvement doux, la caméra glisse à travers la
-  map quand le perso réapparaît ailleurs. Repérer le changement de
-  `HumanoidRootPart` et se replacer d'un coup.
+### Fichier `init.client.luau`
+Tant que `src/client/init.client.luau` existe, `Client` est lui-même un
+script et la caméra devient son enfant (voir partie 2). Ça fonctionne, mais
+le plus propre est de supprimer ce fichier d'exemple de `rojo init` pour que
+`src/client/` reste un simple dossier.
 
 ### Tester
 `rojo serve` + Connect, puis `F5`. Les erreurs du script s'affichent en rouge
 dans **Output**, avec le nom du fichier et la ligne.
+
+**Rojo ne met pas à jour une partie en cours** : après avoir modifié une
+constante, arrêter le test (`Shift + F5`) puis relancer `F5`.
+
+À vérifier (tableau 1.3 de `3C_MANCHE1.md`) :
+- la caméra suit le personnage et reste au-dessus, en arrière ;
+- `Z` (ou `W`) fait monter le personnage à l'écran ;
+- clic droit, molette : rien ne bouge ;
+- la caméra glisse doucement, sans saccade ;
+- *Reset Character* (menu `Échap`) : la caméra se replace d'un coup, sans
+  traverser la map.
 
 ### Documentation officielle
 - Caméras : https://create.roblox.com/docs/workspace/cameras
 - `Camera` : https://create.roblox.com/docs/reference/engine/classes/Camera
 - `CFrame` : https://create.roblox.com/docs/reference/engine/datatypes/CFrame
 - `RunService` : https://create.roblox.com/docs/reference/engine/classes/RunService
+
+---
+
+## 11. Luau : variables, portée et `RunService`
+
+### Une variable hors des fonctions n'est pas un « attribut »
+Dans `Camera.client.luau`, `pointSuivi`, `racineSuivie`, `hauteurSol` sont
+des **variables locales du script** : déclarées avec `local` au premier
+niveau du fichier, elles sont visibles **partout dans le fichier**, fonctions
+comprises.
+
+| Où on déclare `local x` | Visible où ? | Durée de vie |
+|---|---|---|
+| Au premier niveau du fichier | Tout le fichier, fonctions comprises | Tant que le script tourne |
+| Dans une fonction | Dans cette fonction seulement | Recréée à **chaque appel**, oubliée à la fin |
+| Dans un bloc `if` / `for` | Dans ce bloc seulement | Le temps du bloc |
+
+C'est pour ça que `pointSuivi` **garde sa valeur d'une image à l'autre**
+(déclaré dehors), alors que `estNouveau`, `pointVoulu` ou `alpha` repartent
+de zéro à chaque image (déclarés dedans). Une fonction qui utilise une
+variable déclarée hors d'elle s'appelle une *closure*, et la variable une
+*upvalue* (vocabulaire Lua).
+
+**Pourquoi ce n'est pas un attribut :**
+- En programmation objet, un attribut appartient à un **objet** (chaque
+  objet a le sien). Ici il n'y a pas d'objet : une seule variable, partagée
+  par tout le fichier.
+- Dans Roblox, les **Attributes** existent, mais c'est autre chose : des
+  propriétés personnalisées qu'on accroche à une instance (une Part, un
+  joueur…) avec `instance:SetAttribute("Points", 3)` et
+  `instance:GetAttribute("Points")`. Elles apparaissent dans la fenêtre
+  *Properties* de Studio, et celles posées par le serveur sont vues par les
+  clients. Utile plus tard, par exemple pour le score ou la valeur d'un
+  bouton de candidature.
+
+**Bonne habitude** : toujours `local`. Sans `local`, la variable devient
+globale au script, plus lente et source de bugs.
+
+### Régler une valeur depuis l'éditeur : les *Attributes*
+Équivalent Roblox d'un champ `[SerializeField]` visible dans l'*Inspector* de
+Unity : une valeur posée sur un objet de la scène, modifiable dans la fenêtre
+*Properties*, que le script lit.
+
+**Dans Studio** (c'est de la scène, pas du code) :
+1. Explorer → survoler `ServerStorage` → `+` → **`Configuration`** (un
+   simple conteneur de réglages). Le renommer, par exemple
+   `ReglagesPersonnage`.
+2. *Properties* → tout en bas, section **Attributes** → **+** (*Add
+   Attribute*) : nom `VitesseMarche`, type `number`, valeur `16`.
+   Noms sans espace ni accent.
+3. *File → Save to Roblox*.
+
+**Dans le script** :
+```lua
+local ServerStorage = game:GetService("ServerStorage")
+local reglages = ServerStorage:WaitForChild("ReglagesPersonnage")
+
+local vitesse = reglages:GetAttribute("VitesseMarche") or 16  -- 16 si l'attribut manque
+```
+`or 16` donne une valeur de secours si l'attribut n'existe pas (faute de
+frappe, objet supprimé).
+
+**Réglage en direct pendant un test** : écouter le changement et
+réappliquer la valeur à tous les personnages :
+```lua
+reglages:GetAttributeChangedSignal("VitesseMarche"):Connect(function()
+	-- parcourir Players:GetPlayers() et mettre à jour le Humanoid de chacun
+end)
+```
+Pendant le test, `ServerStorage` n'est visible que côté serveur : onglet
+*Test* → bouton **Client / Server** pour passer en vue serveur, puis modifier
+l'attribut. Comme toute modification faite pendant un test, elle est perdue
+à l'arrêt : reporter la bonne valeur en mode édition.
+
+**Pourquoi `ServerStorage`** : seul le serveur en a besoin, et Rojo ne le
+gère pas. Ne pas poser d'attributs sur un objet synchronisé par Rojo (un
+script de `src/`, le dossier `Shared`…) : Rojo pourrait les effacer à la
+synchro suivante.
+
+### Comment s'exécute un script : une fois, puis il réagit
+1. **Au lancement** (démarrage du serveur pour un `Script`, arrivée du joueur
+   pour un `LocalScript` de `StarterPlayerScripts`), Roblox lit le script
+   **une seule fois, de haut en bas**.
+2. Pendant cette lecture :
+   - `local function f(...) ... end` **définit** la fonction, sans
+     l'exécuter (comme écrire une recette sans la cuisiner) ;
+   - `evenement:Connect(f)` **inscrit** `f` auprès de l'événement, sans
+     l'exécuter non plus ;
+   - le reste (boucle `for`, `print`…) s'exécute immédiatement.
+3. Arrivé en bas, le script a fini sa lecture **mais reste en vie** : ses
+   variables existent toujours et ses fonctions restent inscrites.
+4. **Ensuite, c'est Roblox qui appelle** les fonctions inscrites, chaque fois
+   que l'événement se produit (un joueur arrive, un personnage apparaît, une
+   image va s'afficher…), pendant toute la vie du serveur.
+
+On parle de programmation **événementielle** : le script ne tourne pas en
+boucle pour surveiller, il prépare ses réactions puis attend qu'on l'appelle.
+Côté Unity : la lecture du script ≈ `Start()`, où l'on s'abonne aux
+événements ; les fonctions inscrites ≈ les gestionnaires d'événements.
+
+Exemple avec `ReglagesPersonnage.server.luau` (alors nommé `BloquerSaut`) :
+```
+Démarrage du serveur : lecture du script, une fois
+  ├─ définit bloquerSaut           (rien ne se passe)
+  ├─ définit surArriveeJoueur      (rien ne se passe)
+  ├─ PlayerAdded:Connect(...)      (inscription)
+  └─ boucle sur les joueurs déjà là (souvent : aucun)
+Fin de la lecture. Le script attend.
+
+Alice arrive     → Roblox appelle surArriveeJoueur(Alice)
+                     └─ inscrit bloquerSaut sur CharacterAdded d'Alice
+Perso d'Alice    → Roblox appelle bloquerSaut(perso)  → saut à 0
+Alice fait Reset → nouveau perso → Roblox rappelle bloquerSaut(perso)
+```
+
+### Boucle `for` sur une liste, et le `_`
+```lua
+for index, joueur in Players:GetPlayers() do
+	print(index, joueur.Name)   --> 1 Alice, puis 2 Bob…
+end
+```
+Parcourir une liste (un tableau) donne **deux valeurs à chaque tour** : la
+position (1, 2, 3… en Luau, on commence à 1) et l'élément. Quand on n'a pas
+besoin de la position, on la nomme `_` :
+```lua
+for _, joueur in Players:GetPlayers() do
+```
+`_` est un nom de variable comme un autre : c'est une **convention** qui
+signifie « valeur ignorée ». Elle prévient le lecteur, et l'éditeur ne signale
+pas de variable inutilisée. Côté C# : ressemble à `foreach (var joueur in
+joueurs)`, qui ne donne que l'élément, et au `_` des *discards*.
+
+Dans les tutoriels, on voit souvent `for _, x in ipairs(liste) do` :
+c'est l'ancienne écriture, équivalente pour un tableau.
+
+### `RunService` : la boucle du jeu
+Un jeu redessine l'écran en boucle, 60 fois par seconde ou plus. Chaque tour
+est une **image** (*frame*). `RunService` donne accès à cette boucle : il
+permet d'exécuter du code **à chaque image**, au bon moment.
+
+Ordre simplifié d'une image côté client :
+```
+touches et souris → fonctions BindToRenderStep (par priorité) → affichage → physique → Heartbeat
+```
+
+| Outil | Où | Quand | Usage typique |
+|---|---|---|---|
+| `RunService:BindToRenderStep(nom, priorité, fonction)` | Client | Juste avant l'affichage, dans l'ordre des priorités | Caméra, tout ce qui doit être pile à jour à l'écran |
+| `RunService:UnbindFromRenderStep(nom)` | Client | — | Arrêter la fonction (par exemple, caméra spectateur en fin de manche) |
+| `RunService.Heartbeat:Connect(fonction)` | Client et serveur | Après la physique, à chaque image | Logique qui tourne en continu (chrono, déplacements scriptés) |
+| `RunService:IsClient()`, `IsServer()`, `IsStudio()` | Partout | — | Savoir où tourne le code |
+
+La fonction reçoit `dt` (*delta time*) : le temps écoulé depuis l'image
+précédente, en secondes (≈ 0,016 à 60 images/s). On multiplie une vitesse
+par `dt` pour que le jeu aille au même rythme sur un PC rapide et sur un
+téléphone lent.
+
+**Priorités** (`Enum.RenderPriority`) : `First` 0, `Input` 100, `Camera`
+200, `Character` 300, `Last` 2000. Plus petit = plus tôt. La caméra de
+Roblox tourne à 200 ; avec `Camera.Value + 1` (= 201), notre fonction passe
+juste après elle et a le dernier mot sur la position de la caméra.
+
+### Comparaison avec Unity
+| Unity | Roblox | Remarque |
+|---|---|---|
+| `Start()` | Le code au premier niveau du script | Exécuté une fois, au lancement du script |
+| `Update()` | `RunService.RenderStepped` (nouveau nom : `PreRender`) ou `BindToRenderStep` | Client seulement, avant l'affichage |
+| `LateUpdate()` | `BindToRenderStep` avec une priorité après les autres | Comme dans Unity, la caméra qui suit se place **après** le reste : c'est le rôle de `Camera.Value + 1` |
+| `FixedUpdate()` | `RunService.Stepped` (nouveau nom : `PreSimulation`) | Avant la physique, mais une fois **par image**, pas à pas fixe |
+| — | `RunService.Heartbeat` (nouveau nom : `PostSimulation`) | Après la physique. **Le « Update » du serveur**, qui n'affiche rien |
+| `Time.deltaTime` | Le paramètre `dt` reçu par la fonction | Même usage : multiplier les vitesses |
+| Désactiver le composant | `connexion:Disconnect()` ou `UnbindFromRenderStep(nom)` | `:Connect()` renvoie une connexion qu'on garde pour l'arrêter |
+
+Différence principale : dans Unity, le moteur appelle `Update()` tout seul
+sur chaque composant. Dans Roblox, **rien ne tourne à chaque image tant qu'on
+ne l'a pas branché** soi-même (`:Connect(...)` ou `BindToRenderStep`).
+
+Pourquoi pas une boucle `while true do ... task.wait() end` ? Elle ne serait
+pas synchronisée avec l'affichage : la caméra pourrait être placée après le
+dessin de l'image et trembler.
+
+---
+
+## 12. Logger : `print`, `warn`, `error`
+
+### Les trois fonctions
+| Luau | Équivalent Unity | Dans Output | Effet |
+|---|---|---|---|
+| `print(...)` | `Debug.Log` | Texte normal | Affiche, le script continue |
+| `warn(...)` | `Debug.LogWarning` | Orange | Affiche, le script continue |
+| `error("message")` | `throw` / `Debug.LogError` | Rouge | **Arrête** la fonction en cours (comme une exception) |
+
+`print` accepte plusieurs valeurs, séparées par des espaces à l'affichage :
+`print("Vitesse :", vitesse)`.
+
+### Construire un message : l'interpolation
+Avec des **accents graves** (`` ` ``), on insère des valeurs entre accolades,
+comme `$"..."` en C# :
+```lua
+print(`{personnage.Name} : vitesse {vitesse}, saut {HAUTEUR_SAUT}`)
+```
+Les guillemets normaux (`"..."`) n'interprètent pas les accolades. Autre
+écriture : `"Vitesse : " .. vitesse` (`..` = concaténation).
+
+Préfixer les messages par le nom du script (`[Reglages] ...`) aide à les
+retrouver quand plusieurs scripts écrivent en même temps.
+
+### Où lire les messages
+- **Dans Studio** : fenêtre **Output** (*View → Output*). Chaque ligne
+  indique son origine (client ou serveur) et le script. Cliquer sur une
+  erreur ouvre le script à la bonne ligne. Champ de recherche pour filtrer.
+- **Dans le jeu publié** : **console développeur**, touche `F9` (ou `/console`
+  dans le chat). Onglets *Client* et *Server* ; l'onglet serveur n'est
+  visible que par le propriétaire du jeu.
+
+### Bonnes habitudes
+- **`warn` plutôt que silence** : une valeur de secours (`or 16`) cache
+  un problème. Prévenir avec `warn` quand on l'utilise.
+- **Pas de `print` à chaque image** (caméra, `Heartbeat`) : 60 lignes par
+  seconde noient Output et ralentissent Studio. Logger un changement
+  (réapparition, nouvelle valeur), pas un état permanent.
+- Retirer ou réduire les logs de mise au point une fois le problème réglé.
+- Pour suivre pas à pas : **points d'arrêt** (*breakpoints*) dans l'éditeur de
+  scripts de Studio, comme dans le débogueur de Unity (clic dans la marge,
+  puis `F5`).
+
+### Messages courants dans Sortie (Output)
+**`Infinite yield possible on 'X:WaitForChild("Nom")'`** (orange)
+`WaitForChild` attend depuis plus de 5 secondes un enfant `Nom` dans `X`, et
+il n'arrive pas. Le script est **bloqué à cette ligne** : rien de ce qui suit
+ne s'exécute. Causes habituelles :
+- l'objet a été créé **pendant un test** : tout ce qui est fait pendant un
+  test disparaît à l'arrêt ;
+- le **nom** ne correspond pas exactement (majuscules, espace en trop, accent,
+  `Configuration` laissé par défaut) ;
+- l'objet est **ailleurs** (autre service, ou rangé dans un sous-dossier) ;
+- la place n'a pas été enregistrée et Studio a été rouvert.
+
+Pour voir ce que contient réellement le conteneur au lancement :
+```lua
+for _, enfant in ServerStorage:GetChildren() do
+	print(enfant.Name, enfant.ClassName)
+end
+```
+
+Vérifier le nom **après chaque modification** : un objet créé avec `+`
+garde le nom de sa classe (`Configuration`, `Part`, `Script`…) tant qu'on ne
+le renomme pas (`F2`).
+
+Pour ne pas bloquer le script indéfiniment : `WaitForChild("Nom", 5)`
+abandonne après 5 secondes et renvoie `nil`. Prévoir alors un `warn` et des
+valeurs par défaut.
+
+**`ContentId: rbxassetid://... failed due to: Asset type does not match
+requested type`** (source *Studio*)
+Une ressource (image, son, accessoire d'avatar…) chargée avec un mauvais type,
+souvent par Studio lui-même ou un élément de l'avatar. Si l'identifiant
+n'apparaît nulle part dans nos scripts ni dans la scène, l'ignorer.
+
+**`Hello world!`** venant d'un script nommé `Script` : script créé dans Studio
+avec `+`, qui contient ce `print` par défaut. Le retrouver dans l'Explorateur
+(recherche en haut de la fenêtre) et le supprimer s'il ne sert à rien.
 
 ---
 
@@ -535,3 +1404,33 @@ dans **Output**, avec le nom du fichier et la ligne.
 | Au lancement : une partie client et une partie serveur ?         | Partie 9     |
 | Caméra aérienne qui suit le personnage (manche 1)                | Partie 10    |
 | Relier le dépôt local à GitHub / GitLab                          | Partie 4     |
+| Configurer l'accès à GitHub avec une clé SSH                     | Partie 4     |
+| Quel email mettre dans `ssh-keygen -C` ?                         | Partie 4     |
+| Contrôles clavier, manette, mobile ; WASD sur clavier AZERTY ?   | Partie 7     |
+| Mettre en place la caméra avec les réglages de la manche 1       | Partie 10    |
+| Comment créer un script ?                                        | Partie 2     |
+| Relecture du script caméra (erreur `index nil with 'Lerp'`)      | Partie 10    |
+| Variables hors des fonctions = attributs ? Que fait `RunService` ? | Partie 11  |
+| `RunService`, l'équivalent du `Update()` de Unity ?              | Partie 11    |
+| Voir son script synchronisé dans Studio                          | Partie 2     |
+| `StarterPlayerScripts` ou `StarterCharacterScripts` ?            | Partie 9     |
+| Bloquer le saut                                                  | Partie 7     |
+| Une place par manche, ou une seule place ?                       | Partie 1     |
+| La caméra aurait-elle pu se régler sans script ?                 | Partie 10    |
+| Script serveur pour bloquer le saut de tous les joueurs          | Partie 7     |
+| Pourquoi `PlayerAdded` en plus de la boucle sur les joueurs ?    | Partie 7     |
+| Un script est-il exécuté une seule fois ? (événements)           | Partie 11    |
+| Que veut dire `_` dans `for _, joueur in ...` ?                  | Partie 11    |
+| Les contrôles sont-ils définis par défaut chez les joueurs ?     | Partie 7     |
+| ZQSD marche dans Studio mais pas les flèches                     | Partie 7     |
+| Modifier les contrôles de Roblox pour que ← → déplacent          | Partie 7     |
+| Régler les flèches sans script (paramètres Roblox) ?             | Partie 7     |
+| Régler la vitesse de déplacement des personnages                 | Partie 7     |
+| Faire ce réglage depuis l'éditeur (Attributes)                   | Partie 11    |
+| Y a-t-il moyen de logger ?                                       | Partie 12    |
+| Studio est en français : noms des menus ?                        | Partie 8     |
+| `Infinite yield possible on ServerStorage:WaitForChild(...)`     | Partie 12    |
+| Lecture d'une Sortie : Hello world en double, ContentId failed   | Parties 2, 12 |
+| C'est quoi `ServerStorage`, `StarterPlayer`, `ServerScriptService` ? | Partie 9  |
+| Tout sur `StarterPlayerScripts` et `StarterCharacterScripts`    | Partie 9     |
+| `StarterCharacterScripts` = serveur et l'autre = client ?        | Partie 9     |

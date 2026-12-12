@@ -24,6 +24,9 @@ Jeu Roblox : battle royale satirique sur le recrutement (16 joueurs, 4 manches
   partie, corriger ce qui devient faux, ajouter une ligne dans l'annexe
   « questions posées ».
 - `ROBLOX_LINUX.md` : Studio sous Linux (Vinegar en Flatpak), dépannage.
+- `3C_MANCHE1.md` : 3C de la manche 1 (Caméra, Contrôles, Character),
+  complété au fur et à mesure. Structure tirée de `GDD_Model.odt` (modèle à
+  ne pas modifier). Consigner chaque décision dans son journal.
 
 Tout nouveau document `.md` va dans `document/`, pas à la racine (sauf ce
 `CLAUDE.md` et le `README.md`).
