@@ -81,6 +81,32 @@ annonce la manche en cours (par exemple un *Attribute* `Manche` posé sur
 (`JumpHeight`, etc.). Les maps peuvent être rangées dans `ServerStorage` et
 placées dans `Workspace` au début de leur manche.
 
+
+### Des « scènes » comme dans Unity ?
+Pas de scènes dans Roblox. Correspondances :
+
+| Unity | Roblox |
+|---|---|
+| Scène | **Place**. Changer de place = **téléportation** vers un autre serveur (voir ci-dessus) |
+| Charger une scène en mode additif | **Cloner un modèle** (la map d'une manche) dans `Workspace` |
+| Prefab | **`Model`** (groupe d'objets, `Ctrl+G`) rangé dans `ServerStorage` ou `ReplicatedStorage` |
+| Prefab partagé entre plusieurs projets | **Package** (modèle publié, mis à jour partout) |
+| `Instantiate(prefab)` | `local copie = modele:Clone()` puis `copie.Parent = workspace` |
+| `Destroy(objet)` | `objet:Destroy()` |
+| Réglages d'éclairage par scène | Un seul `Lighting` par place : changer ses propriétés par script, ou échanger ses enfants (`Sky`, `Atmosphere`) |
+
+**Organiser les 4 manches dans une seule place**, deux façons :
+
+| | Toutes les maps dans `Workspace`, éloignées les unes des autres | Maps rangées dans `ServerStorage`, clonées au début de leur manche |
+|---|---|---|
+| Passer à la manche suivante | Déplacer les personnages (`personnage:PivotTo(...)`) vers l'autre map | Cloner la map dans `Workspace`, détruire l'ancienne, faire réapparaître les joueurs |
+| Construire dans Studio | Tout est visible, simple | Une map rangée dans `ServerStorage` n'est pas visible dans la vue 3D : la sortir dans `Workspace` pour la modifier, puis la ranger |
+| Performance | Tout est chargé chez tous les joueurs en permanence | Seule la map en cours est chargée ; une map détruite repart propre (plateformes effondrées de la manche 3…) |
+
+Dans les deux cas : chaque map est un **`Model`** nommé (`Manche1`, `Manche2`…)
+qui regroupe tout son décor, et la scène reste gérée dans Studio, pas par
+Rojo.
+
 ---
 
 ## 2. Rojo : le pont entre le PC et Studio
@@ -1434,3 +1460,4 @@ avec `+`, qui contient ce `print` par défaut. Le retrouver dans l'Explorateur
 | C'est quoi `ServerStorage`, `StarterPlayer`, `ServerScriptService` ? | Partie 9  |
 | Tout sur `StarterPlayerScripts` et `StarterCharacterScripts`    | Partie 9     |
 | `StarterCharacterScripts` = serveur et l'autre = client ?        | Partie 9     |
+| Des scènes comme dans Unity ?                                    | Partie 1     |
