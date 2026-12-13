@@ -89,20 +89,20 @@ Manche 4 – L'entretien avec le boss (auto-tamponneuses)      → dernier debou
 **Mécanique principale :** mémoire / réflexes (type « Jacques a dit »).
 
 **Déroulement**
-1. Un personnage représentant les RH réalise une succession de petites actions.
-2. Les candidats doivent reproduire chaque action dans le temps imparti.
+1. Un personnage représentant les RH, sur une estrade, réalise une action.
+2. Les candidats doivent la reproduire dans le temps imparti, en cliquant sur le **bouton d'action** correspondant (6 au choix) : leur personnage joue alors l'animation.
 3. Chaque action correctement reproduite rapporte **1 point**.
 4. À la fin de l'épreuve, les joueurs ayant le moins de points sont éliminés.
 
-**Actions possibles**
-- Sauter
+**Actions possibles** (6, liste arrêtée le 2026-12-12, voir `3C.md`)
 - S'asseoir
 - Danser
-- Saluer
-- Courir
-- Tomber
-- Tourner sur soi-même
-- S'allonger
+- Sauter à cloche-pied
+- Applaudir
+- Faire des jumping jacks
+- Faire un 6/7
+
+Position neutre : debout, en idle.
 
 **Courbe de difficulté** — le temps de réaction diminue au fil de l'épreuve :
 
@@ -148,7 +148,7 @@ Manche 4 – L'entretien avec le boss (auto-tamponneuses)      → dernier debou
 **Déroulement**
 1. Les candidats restants sont transformés en **auto-tamponneuses**.
 2. Ils sont placés sur une **plateforme circulaire suspendue au-dessus d'un bassin de lave**.
-3. Ils peuvent se déplacer, accélérer et percuter leurs adversaires pour les éjecter.
+3. Ils peuvent se déplacer et déclencher un **dash** (avec temps de recharge) pour percuter leurs adversaires et les éjecter ; un dash raté peut emporter son auteur dans le vide (voir `3C.md`).
 4. Tout joueur qui tombe dans la lave est éliminé.
 5. Le dernier candidat encore sur la plateforme remporte la partie.
 

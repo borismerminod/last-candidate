@@ -440,7 +440,7 @@ manette. Le travail consiste à **régler** ce qui existe plutôt qu'à tout rec
   les boutons.
 - **Controls** : sprint ? double saut ? Compatible PC, mobile et manette.
 
-Les choix faits pour la manche 1 sont dans `3C_MANCHE1.md`.
+Les choix faits pour chaque manche sont dans `3C.md`.
 
 ### Les contrôles fournis par Roblox
 Sans rien coder, le personnage se déplace déjà sur les trois plateformes :
@@ -804,6 +804,16 @@ fonctions communes).
 son client. Le client dit « j'ai touché un bouton », le serveur vérifie que
 c'est possible avant de donner les points.
 
+### Qui calcule la physique ? (*network ownership*)
+Chaque objet qui bouge a un **propriétaire réseau** : l'ordinateur qui
+calcule sa physique. Pour le personnage d'un joueur, c'est **son client** :
+c'est pour ça que les déplacements répondent sans délai. Conséquence : quand
+deux joueurs se percutent (manche 4), chacun calcule sa partie du choc de
+son côté, avec le décalage du réseau, et les poussées sont peu fiables. Les
+jeux de ce genre font souvent **décider la poussée par le serveur** (qui
+l'applique à la cible ou la transmet à son client). À prototyper tôt.
+Pour un objet non joueur : `part:SetNetworkOwner(nil)` le confie au serveur.
+
 ### Ce qu'on voit dans Studio pendant un test
 - *Play* (`F5`) simule le serveur **et** ton client dans la même fenêtre.
 - Onglet **Test** : un bouton bascule la vue entre **Client** (ce que voit le
@@ -878,7 +888,7 @@ Deux objets spéciaux, à placer directement dans `StarterPlayer` :
 - un `Humanoid` nommé **`StarterHumanoid`** sert de modèle au `Humanoid` de
   chaque personnage (vitesse, saut, vie…).
 
-Pour la manche 1 (avatar du joueur + tenue de bureau, P3), on garde les
+Pour la manche 1 (avatar du joueur + tenue de bureau, M1-P3), on garde les
 avatars : pas de `StarterCharacter`.
 
 #### Cycle de vie : qui est copié quand
@@ -955,10 +965,10 @@ Exemples du projet :
 | Besoin | Où | Pourquoi |
 |---|---|---|
 | Caméra aérienne (manche 1) | `StarterPlayerScripts` | Dure toute la partie, se recale elle-même |
-| Flèches ← → (K6) | `StarterPlayerScripts` | Contrôles du joueur, toute la partie |
-| Saut bloqué, vitesse (K2, P6) | `ServerScriptService` | Imposé à tous, le joueur ne doit pas pouvoir le changer |
-| Signe « c'est moi » (C6 : contour, cercle au sol) | `StarterCharacterScripts` (`LocalScript`) | Visible par le joueur seul, attaché à son corps, recréé à chaque apparition |
-| Animations de joie / dépit (3.6) | `StarterCharacterScripts` (`Animate` personnalisé) ou script client | Liées au corps |
+| Flèches ← → (M1-K6) | `StarterPlayerScripts` | Contrôles du joueur, toute la partie |
+| Saut bloqué, vitesse (M1-K2, M1-P6) | `ServerScriptService` | Imposé à tous, le joueur ne doit pas pouvoir le changer |
+| Signe « c'est moi » (M1-C6 : contour, cercle au sol) | `StarterCharacterScripts` (`LocalScript`) | Visible par le joueur seul, attaché à son corps, recréé à chaque apparition |
+| Animations de joie / dépit (`3C.md`, 1.3.6) | `StarterCharacterScripts` (`Animate` personnalisé) ou script client | Liées au corps |
 
 #### Voir les copies pendant un test
 - `Players` → ton nom → `PlayerScripts` → `Client` → `Camera`
@@ -1011,14 +1021,14 @@ Roblox, mais ne permettent pas la caméra de la manche 1 :
 
 | Propriété | Ce qu'elle permet | Pour la manche 1 |
 |---|---|---|
-| `CameraMinZoomDistance` / `CameraMaxZoomDistance` | Bornes du zoom. Les deux à la même valeur = **distance fixe** | ✅ Zoom fixe (C2) |
+| `CameraMinZoomDistance` / `CameraMaxZoomDistance` | Bornes du zoom. Les deux à la même valeur = **distance fixe** | ✅ Zoom fixe (M1-C2) |
 | `CameraMode` | `Classic` (3e personne) ou `LockFirstPerson` | — |
 | `DevComputerCameraMovementMode` / `DevTouchCameraMovementMode` | `Classic` (le joueur tourne la caméra), `Follow` (la caméra se replace derrière le personnage), `Orbital`… | ❌ Aucun mode n'impose un angle et une orientation fixes |
 | `DevCameraOcclusionMode` | `Zoom` (la caméra avance devant un mur) ou `Invisicam` (les murs deviennent transparents) | — |
 | `EnableMouseLockOption` | Active ou non le *Shift Lock* | — |
 
-Ce qui manque sans script : **angle de plongée fixe** (C3), **orientation
-fixe** (C1 : le joueur pourrait toujours tourner la caméra au clic droit ou au
+Ce qui manque sans script : **angle de plongée fixe** (M1-C3), **orientation
+fixe** (M1-C1 : le joueur pourrait toujours tourner la caméra au clic droit ou au
 stick droit), champ de vision, douceur du suivi. La caméra de Roblox suit
 aussi le personnage en hauteur.
 
@@ -1041,7 +1051,7 @@ manche.
 | `RunService:BindToRenderStep(nom, priorité, fonction)` | Appelle `fonction(dt)` **à chaque image**, juste avant l'affichage. `dt` = temps écoulé depuis l'image précédente |
 | `Enum.RenderPriority.Camera.Value + 1` | Priorité : passer **juste après** la caméra de Roblox, pour avoir le dernier mot |
 
-### Les réglages décidés (`3C_MANCHE1.md`, partie 1)
+### Les réglages décidés (`3C.md`, 1.1)
 | Réglage | Valeur | Dans le script |
 |---|---|---|
 | Angle de plongée | 60° | Constante `ANGLE` |
@@ -1092,6 +1102,67 @@ Les variables qui doivent **survivre d'une image à l'autre** (point suivi,
 `HumanoidRootPart` suivie, hauteur) sont déclarées **hors** de la fonction,
 au niveau du script.
 
+### Une caméra par manche : organisation
+**À éviter** : une seule fonction `mettreAJourCamera` remplie de
+`if manche == 1 ... elseif manche == 2 ...`. Elle grossit à chaque manche,
+et les variables de l'une (le point suivi de la manche 1) traînent dans les
+autres.
+
+**Approche retenue** : une caméra = un module, et un script « chef
+d'orchestre » qui branche la bonne.
+```
+src/client/
+├─ Camera.client.luau        ← chef d'orchestre : écoute la manche en cours,
+│                              débranche l'ancienne caméra, branche la nouvelle
+└─ Cameras/
+   ├─ CameraManche1.luau     ← caméra qui suit le personnage
+   └─ CameraManche2.luau     ← caméra fixe sur la scène
+```
+- Chaque module expose les mêmes fonctions, par exemple `demarrer()`
+  (remettre son état à zéro) et `mettreAJour(dt)` (appelée à chaque image).
+- Changer de caméra = `RunService:UnbindFromRenderStep(nom)` puis
+  `BindToRenderStep(nom, priorité, nouvelleFonction)`. On ne « surcharge »
+  rien : on **débranche** une fonction et on en **branche** une autre.
+- La manche en cours est annoncée par le **serveur** avec un *Attribute*
+  (`ReplicatedStorage:SetAttribute("Manche", 2)`) ; le chef d'orchestre
+  l'écoute (`GetAttributeChangedSignal("Manche")`) et l'applique aussi au
+  démarrage (la valeur peut déjà être posée quand le client arrive).
+
+Côté Unity : un peu comme plusieurs caméras virtuelles Cinemachine, dont une
+seule est active à la fois.
+
+### Caméra fixe : placer un repère dans la scène
+Plutôt que calculer la position par trigonométrie, **poser la caméra à la
+main dans Studio** :
+1. Créer une `Part` dans le modèle de la map (par exemple `Manche2`), la
+   nommer `RepereCamera`. Propriétés : `Anchored` coché, `CanCollide`,
+   `CanTouch`, `CanQuery` décochés, `Transparency` à 1.
+2. Placer la vue de Studio exactement comme la caméra du jeu doit voir la
+   scène, puis copier cette vue sur la Part avec la **barre de commandes**
+   (onglet **Affichage** → **Barre de commandes**, *View → Command Bar*) :
+   ```lua
+   workspace.Manche2.RepereCamera.CFrame = workspace.CurrentCamera.CFrame
+   ```
+   La barre de commandes exécute du Luau **en mode édition**, sur la scène.
+3. Dans le script : `camera.CFrame = repere.CFrame`. Le champ de vision peut
+   être un *Attribute* du repère (`ChampDeVision`).
+
+Le repère doit être visible du client : dans `Workspace` (ou
+`ReplicatedStorage`), **pas** dans `ServerStorage`. Si la map est un jour
+clonée depuis `ServerStorage`, le repère voyage avec elle.
+
+Une caméra fixe pourrait n'être placée qu'une fois, mais la replacer à chaque
+image ne coûte rien et évite qu'elle soit déplacée par erreur (réapparition,
+caméra par défaut de Roblox).
+
+### Caméra de côté (jeu de plateforme 2D)
+Roblox n'a **pas de caméra orthographique** (sans perspective). Pour un rendu
+proche de la 2D : un **champ de vision faible** (`camera.FieldOfView` vers
+20–30°) et une caméra **placée loin** du personnage. Même principe de script
+que la caméra aérienne (mode `Scriptable`, mise à jour à chaque image), avec
+un décalage **sur le côté** au lieu d'au-dessus. Le parcours doit suivre un
+seul axe (par exemple `X`), et le personnage rester sur ce plan.
+
 ### Pourquoi `1 - math.exp(-VITESSE * dt)` ?
 Un `alpha` fixe (par exemple `0.1`) ferait suivre la caméra plus vite à
 120 images/s qu'à 30. Avec l'exponentielle, la douceur est la même quel que
@@ -1133,7 +1204,7 @@ dans **Output**, avec le nom du fichier et la ligne.
 **Rojo ne met pas à jour une partie en cours** : après avoir modifié une
 constante, arrêter le test (`Shift + F5`) puis relancer `F5`.
 
-À vérifier (tableau 1.3 de `3C_MANCHE1.md`) :
+À vérifier (tableau 1.1.3 de `3C.md`) :
 - la caméra suit le personnage et reste au-dessus, en arrière ;
 - `Z` (ou `W`) fait monter le personnage à l'écran ;
 - clic droit, molette : rien ne bouge ;
@@ -1224,6 +1295,37 @@ l'attribut. Comme toute modification faite pendant un test, elle est perdue
 gère pas. Ne pas poser d'attributs sur un objet synchronisé par Rojo (un
 script de `src/`, le dossier `Shared`…) : Rojo pourrait les effacer à la
 synchro suivante.
+
+### Écrire un `ModuleScript`
+Un module (`.luau` sans `.client` ni `.server`) ne s'exécute pas tout seul :
+il **renvoie une valeur**, en général une table de fonctions, que d'autres
+scripts récupèrent avec `require`.
+```lua
+-- CameraManche2.luau
+local CameraManche2 = {}
+
+function CameraManche2.demarrer()
+	-- ...
+end
+
+function CameraManche2.mettreAJour(dt)
+	-- ...
+end
+
+return CameraManche2
+```
+```lua
+-- Camera.client.luau, dans le même dossier Client
+local CameraManche2 = require(script.Parent.Cameras.CameraManche2)
+CameraManche2.demarrer()
+```
+- Le module est exécuté **une seule fois**, au premier `require` ; les
+  `require` suivants renvoient la même table (ses variables locales sont
+  partagées).
+- `require` s'exécute du côté du script qui l'appelle : un module requis par
+  un `LocalScript` tourne chez le client.
+- Côté Unity : une classe statique, ou un composant dont on appelle les
+  méthodes.
 
 ### Comment s'exécute un script : une fois, puis il réagit
 1. **Au lancement** (démarrage du serveur pour un `Script`, arrivée du joueur
@@ -1461,3 +1563,9 @@ avec `+`, qui contient ce `print` par défaut. Le retrouver dans l'Explorateur
 | Tout sur `StarterPlayerScripts` et `StarterCharacterScripts`    | Partie 9     |
 | `StarterCharacterScripts` = serveur et l'autre = client ?        | Partie 9     |
 | Des scènes comme dans Unity ?                                    | Partie 1     |
+| Quel est le bouton de saut standard à la manette ?               | Partie 7     |
+| Caméra de côté façon jeu 2D : possible ?                         | Partie 10    |
+| Pourquoi les poussées entre joueurs sont délicates (manche 4)    | Partie 9     |
+| Caméra de la manche 2 : une fonction avec des `if`, ou une par manche ? | Partie 10 |
+| Placer une caméra fixe à la main (repère, barre de commandes)    | Partie 10    |
+| Écrire et utiliser un `ModuleScript`                              | Partie 11    |
