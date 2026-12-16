@@ -583,6 +583,46 @@ Côté serveur, la valeur posée est vue par tous les joueurs, et un joueur ne
 peut pas l'augmenter pour lui-même (sauf triche, que le serveur devra
 surveiller plus tard).
 
+### Bloquer l'avant / l'arrière (déplacement latéral seulement)
+Pour un jeu de plateforme vu de côté (manche 3) : ne garder que gauche /
+droite. Même principe que pour les flèches : **passer juste après les
+contrôles de Roblox** et corriger la direction, ce qui marche pour le
+clavier, la manette **et** le joystick mobile (on corrige la direction
+calculée, pas les touches).
+```lua
+local PlayerModule = require(joueur:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule"))
+local controles = PlayerModule:GetControls()
+
+local function deplacementLateral()
+	local direction = controles:GetMoveVector()           -- X = droite, Z = avant/arrière
+	joueur:Move(Vector3.new(direction.X, 0, 0), true)     -- on garde seulement X
+end
+
+RunService:BindToRenderStep("DeplacementLateral", Enum.RenderPriority.Input.Value + 1, deplacementLateral)
+```
+- `true` dans `Move` : direction relative à la caméra. Caméra de côté
+  tournée vers `-Z` → droite de l'écran = `+X` = sens du parcours.
+- Seulement pendant la manche concernée : `UnbindFromRenderStep` en sortant.
+- Si le personnage dérive quand même en profondeur (chocs, pentes) : le
+  bloquer physiquement sur le plan du parcours (contrainte, ou correction de
+  sa position `Z`), à ajouter si on le constate.
+- **Pas de propriété simple** (ni sur le `Humanoid`, ni sur `StarterPlayer`)
+  pour interdire un axe de déplacement. La seule solution « moteur » est
+  physique : une **`PlaneConstraint`** qui garde la `HumanoidRootPart` sur
+  un plan (deux `Attachment` reliés), à ajouter par script à chaque
+  apparition du personnage. Elle empêche de **sortir** du plan, mais pas
+  d'**essayer** : avec `Z` / `S`, le personnage se tourne vers la caméra et
+  marche sur place. D'où le filtrage de la direction côté client, éventuellement
+  complété par la contrainte contre les dérives (chocs).
+- **Le serveur ne peut pas le faire seul** : les commandes du joueur ne
+  passent que par son client. Le serveur décide de la règle et la pose en
+  *Attribute* sur le personnage
+  (`personnage:SetAttribute("AvanceAvantArriere", false)`, répliqué), le
+  client la lit et filtre la direction. Exemple : `ReglagesPersonnage`
+  (serveur) pose `AvanceGaucheDroite` / `AvanceAvantArriere`.
+- Bloquer seulement des **touches** (`Z`, `S` avec `ContextActionService`)
+  ne suffit pas : le stick et le joystick mobile ont un axe continu.
+
 ### Qui gère les contrôles : le `PlayerModule`
 Au lancement, Roblox ajoute dans les `PlayerScripts` de chaque joueur un
 script **`PlayerModule`**, avec deux parties :
@@ -1945,3 +1985,6 @@ avec `+`, qui contient ce `print` par défaut. Le retrouver dans l'Explorateur
 | Une ressource partagée serveur / client pour la manche ?         | Partie 11    |
 | Charger une Configuration créée dans ReplicatedStorage / Shared  | Partie 11    |
 | La Configuration est dans Shared : comment l'atteindre ?         | Partie 11    |
+| Bloquer les déplacements avant / arrière                         | Partie 7     |
+| Gérer les autorisations de déplacement depuis ReglagesPersonnage | Partie 7     |
+| Un simple paramètre pour bloquer un axe de déplacement ?         | Partie 7     |
