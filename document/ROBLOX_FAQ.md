@@ -103,6 +103,34 @@ Pas de scènes dans Roblox. Correspondances :
 | Construire dans Studio | Tout est visible, simple | Une map rangée dans `ServerStorage` n'est pas visible dans la vue 3D : la sortir dans `Workspace` pour la modifier, puis la ranger |
 | Performance | Tout est chargé chez tous les joueurs en permanence | Seule la map en cours est chargée ; une map détruite repart propre (plateformes effondrées de la manche 3…) |
 
+**Activer / désactiver une map par script** : pas de `SetActive` dans
+Roblox ; on **change son parent**.
+
+| Unity | Roblox (script **serveur**) |
+|---|---|
+| `map.SetActive(false)` | `map.Parent = ServerStorage` : la map disparaît pour tous (plus affichée, plus de physique, ses `SpawnLocation` ne servent plus) |
+| `map.SetActive(true)` | `map.Parent = workspace` : elle réapparaît, dans l'état où on l'a laissée |
+
+- Fait **par le serveur**, le changement est répliqué à tous les joueurs ; fait
+  par un client, il ne concerne que lui.
+- Pratique pour travailler : toutes les maps restent dans `Workspace` en mode
+  édition (on les voit, on les modifie) ; au lancement, le serveur range
+  dans `ServerStorage` toutes celles qui ne sont pas la manche en cours.
+- Inverse possible : ranger **toutes** les maps dans `ServerStorage` en mode
+  édition, et laisser le serveur mettre la manche en cours dans `Workspace`.
+  Mais une map dans `ServerStorage` n'apparaît pas dans la vue 3D : pour la
+  modifier (ou placer son repère de caméra avec la barre de commandes), la
+  glisser dans `Workspace` dans l'Explorateur (sa position est conservée),
+  puis la ranger. Un script qui cherche chaque map **aux deux endroits**
+  (`workspace:FindFirstChild(nom) or ServerStorage:FindFirstChild(nom)`)
+  marche dans les deux cas, même si on oublie d'en ranger une.
+- Le serveur range les maps **puis** annonce la manche (attribut `Manche`) ;
+  côté client, attendre la map avec `WaitForChild(nom, 5)`, elle peut
+  arriver un peu après l'attribut.
+- Variante « repartir neuf » : `ServerStorage.Manche3:Clone()` dans
+  `Workspace`, puis `:Destroy()` à la fin (plateformes effondrées remises à
+  zéro).
+
 Dans les deux cas : chaque map est un **`Model`** nommé (`Manche1`, `Manche2`…)
 qui regroupe tout son décor, et la scène reste gérée dans Studio, pas par
 Rojo.
@@ -139,7 +167,7 @@ Cette correspondance est décrite dans `default.project.json`.
 | Type dans Studio | Où il tourne         | Extension       | Exemple                          |
 |------------------|----------------------|-----------------|----------------------------------|
 | `Script`         | Serveur              | `.server.luau`  | `src/server/Manche1.server.luau` |
-| `LocalScript`    | Chez le joueur       | `.client.luau`  | `src/client/Camera.client.luau`  |
+| `LocalScript`    | Chez le joueur       | `.client.luau`  | `src/client/GestionManches.client.luau` |
 | `ModuleScript`   | Appelé par d'autres  | `.luau`         | `src/shared/Config.luau`         |
 
 ### Créer un nouveau script
@@ -764,6 +792,43 @@ Si un raccourci avec `Alt` ou `Ctrl+Alt` ne fait rien, il est probablement
 intercepté par le bureau Linux (GNOME/KDE). Le changer dans *Customize
 Shortcuts* ou dans les réglages du bureau.
 
+
+### Déplacer un objet verticalement
+- **Outil Déplacer** (`Ctrl+2`) : des flèches apparaissent sur l'objet ;
+  tirer la **flèche verte** (axe `Y`, vertical). Rouge = `X`, bleu = `Z`.
+- **Valeur exacte** : **Propriétés** → `Position` → modifier le 2ᵉ nombre
+  (`Y`).
+- Glisser l'objet lui-même à la souris (sans flèche) le fait **glisser sur
+  les surfaces** (il se pose dessus) : pas de mouvement vertical libre.
+- Le déplacement se fait par **pas** de la grille (onglet **Modèle**) : pas
+  trop grand → mouvement par sauts ; décocher la grille pour un réglage fin.
+- Option **Collisions** (onglet **Modèle**) cochée : l'objet refuse de
+  traverser les autres en se déplaçant ; la décocher pour l'enfoncer dans un
+  sol ou un mur.
+
+### Construire une scène de test (maquette en blocs)
+Avant le vrai décor : une **maquette en blocs** (*greybox*, comme ProBuilder
+dans Unity) pour tester caméra et contrôles.
+
+- **Une map = un `Model`** dans `Workspace` (`Manche1`, `Manche2`…), qui
+  regroupe tout son décor. Maps **éloignées les unes des autres** (par
+  exemple `Manche1` autour de `X = 0`, `Manche2` vers `X = 200`).
+- **Ajouter une Part** : survoler le modèle dans l'Explorateur → `+` →
+  `Part`. Régler `Size` et `Position` dans **Propriétés** (plus précis qu'à
+  la souris), cocher `Anchored`.
+- **Outils** : déplacer `Ctrl+2`, redimensionner `Ctrl+3`, tourner `Ctrl+4`,
+  dupliquer `Ctrl+D`. La grille d'alignement (déplacement par pas de
+  1 stud, rotation par pas de 15°…) se règle dans l'onglet **Modèle**
+  (*Model*).
+- **Point d'apparition** : `+` → `SpawnLocation`. S'il y en a plusieurs
+  actifs, Roblox en choisit un **au hasard** : pour tester une manche, ne
+  laisser `Enabled` coché que sur le sien. Plus tard, le serveur placera
+  lui-même les joueurs au début de chaque manche.
+- **Un personnage factice** (la RH de la manche 2) : onglet **Avatar** →
+  *Rig Builder* → R15 → un mannequin apparaît, à ranger dans la map.
+- Repère : le **nord** (haut de l'écran des caméras aériennes) est le côté
+  `-Z`.
+
 ---
 
 ## 9. Client et serveur
@@ -842,6 +907,18 @@ les scripts qui s'y trouvent s'exécutent).
 | `StarterGui` | Interface (écrans, boutons) copiée dans chaque joueur | Oui | Oui | Après copie | Les Canvas UI |
 | `Players` | Les **joueurs connectés** (vide en mode édition) | Oui | Oui | — | — |
 | `Lighting`, `SoundService` | Éclairage, ciel ; réglages du son | Oui | Oui | — | Lighting Settings, Audio |
+
+**`ReplicatedStorage` ou `ServerStorage` ?** Les deux servent à **ranger**
+(rien n'y tourne tout seul). La différence : **qui y a accès**.
+- `ReplicatedStorage` est **répliqué** (copié) chez chaque client : le serveur
+  et les joueurs le voient. Pour ce que les clients doivent connaître : la
+  manche en cours (attribut `Manche`), les modules partagés (`src/shared/`),
+  plus tard les `RemoteEvent` (messages client ↔ serveur), les objets que le
+  client affiche lui-même.
+- `ServerStorage` reste **sur le serveur** : les joueurs ne le reçoivent pas,
+  ne peuvent ni le lire ni le modifier. Pour les réglages
+  (`ReglagesPersonnage`), les maps en attente, tout ce qu'un tricheur ne doit
+  pas voir. Aussi plus léger : rien n'est envoyé aux joueurs.
 
 À retenir :
 - **« Server »** dans le nom = invisible pour les joueurs : sûr pour le code
@@ -1108,18 +1185,42 @@ au niveau du script.
 et les variables de l'une (le point suivi de la manche 1) traînent dans les
 autres.
 
-**Approche retenue** : une caméra = un module, et un script « chef
-d'orchestre » qui branche la bonne.
+**Approche retenue** : **deux caméras génériques** (fixe et mobile), **un
+module par manche** qui choisit sa caméra et lui applique les réglages de sa
+scène, et un **chef d'orchestre** qui démarre la manche en cours.
 ```
 src/client/
-├─ Camera.client.luau        ← chef d'orchestre : écoute la manche en cours,
-│                              débranche l'ancienne caméra, branche la nouvelle
-└─ Cameras/
-   ├─ CameraManche1.luau     ← caméra qui suit le personnage
-   └─ CameraManche2.luau     ← caméra fixe sur la scène
+├─ GestionManches.client.luau  ← chef d'orchestre : écoute la manche en cours,
+│                                arrête l'ancienne, démarre la nouvelle,
+│                                branche la caméra de la manche
+├─ Cameras/
+│  ├─ CameraMobile.luau        ← suit le personnage (Angle, Distance, ChampDeVision)
+│  └─ CameraFixe.luau          ← recopie un repère (ChampDeVision)
+└─ Manches/
+   ├─ Manche1.luau             ← choisit CameraMobile, lui applique Manche1.ReglagesCamera
+   └─ Manche2.luau             ← choisit CameraFixe, lui applique Manche2.ReglagesCamera
+                                 et Manche2.RepereCamera
 ```
-- Chaque module expose les mêmes fonctions, par exemple `demarrer()`
-  (remettre son état à zéro) et `mettreAJour(dt)` (appelée à chaque image).
+- **Caméras** : mêmes fonctions pour les deux, `configurer(attributs)`
+  (valeurs par défaut, puis attributs du bon type), `demarrer()` (remise à
+  zéro) et `mettreAJour(dt)` (à chaque image). La caméra fixe a en plus
+  `definirRepere(part)`.
+- **Manches** : `demarrer()`, `arreter()` et un champ `camera` (la caméra
+  choisie). Au démarrage, la manche applique à sa caméra les **attributs**
+  de l'objet `ReglagesCamera` (une `Configuration`) rangé dans sa scène, et
+  les **suit en direct** (`AttributeChanged`) : modifier un attribut pendant
+  un test change aussitôt la caméra.
+- **Réglages dans la scène** : chaque map (`Workspace > Manche1`, `Manche2`…)
+  contient un `ReglagesCamera` avec les attributs de sa caméra. Plusieurs
+  manches peuvent partager une caméra avec des réglages différents. Sans
+  l'objet, la caméra garde ses valeurs par défaut et un avertissement
+  s'affiche dans la **Sortie**.
+- **Code volontairement simple** : chaque manche cherche ses objets avec
+  `FindFirstChild` au moment où elle démarre, sans attendre. Les objets
+  doivent donc déjà être chez le client : avec `StreamingEnabled` coché,
+  une scène loin du joueur peut manquer (voir « Caméra fixe : placer un
+  repère »). Le code de recherche est répété dans chaque manche plutôt que
+  rangé dans un module commun : plus facile à lire pour commencer.
 - Changer de caméra = `RunService:UnbindFromRenderStep(nom)` puis
   `BindToRenderStep(nom, priorité, nouvelleFonction)`. On ne « surcharge »
   rien : on **débranche** une fonction et on en **branche** une autre.
@@ -1130,6 +1231,48 @@ src/client/
 
 Côté Unity : un peu comme plusieurs caméras virtuelles Cinemachine, dont une
 seule est active à la fois.
+
+**Où est gérée la manche en cours ?** Dans le code serveur, pas dans la
+scène : `src/server/Manches.server.luau` (temporaire, constante
+`MANCHE_DE_TEST`) fait `ReplicatedStorage:SetAttribute("Manche", ...)` au
+lancement. L'attribut n'existe donc **que pendant un test** : en mode
+édition, `ReplicatedStorage` n'en a pas (ne pas l'ajouter à la main : Rojo
+gère ce service). Plus tard, le script du déroulement de la partie passera
+l'attribut de 1 à 4.
+
+Pour le voir ou le changer **pendant un test** : Explorateur →
+`ReplicatedStorage` → **Propriétés** → section **Attributs** → `Manche`.
+Passer d'abord en **vue serveur** (onglet **Test**, bouton Client / Serveur)
+puis modifier la valeur : le serveur la transmet aux clients et la caméra
+change aussitôt. Modifiée en vue client, la valeur ne change que chez ce
+client (le serveur ne le sait pas).
+
+### Le `CFrame` en détail
+Un `CFrame` (*Coordinate Frame*) = **une position + une orientation**. C'est
+l'équivalent du couple `position` + `rotation` d'un `Transform` Unity.
+
+| Ce qu'on lit | Ce que c'est |
+|---|---|
+| `cf.Position` | Le point (un `Vector3`) |
+| `cf.LookVector` | La direction vers l'**avant** (face `Front` d'une Part, axe `-Z`) |
+| `cf.RightVector` / `cf.UpVector` | La droite (`+X`) et le haut (`+Y`) de l'objet |
+
+Une caméra regarde **toujours selon son `LookVector`** (son avant). Donc
+`camera.CFrame = repere.CFrame` place la caméra **à la position du repère** et
+la fait regarder **dans la direction de sa face avant**. Côté Unity :
+`camera.transform.SetPositionAndRotation(repere.position, repere.rotation)`.
+
+Différence avec Unity : l'avant d'un objet Roblox est son axe **`-Z`** (dans
+Unity, `+Z`).
+
+Construire un `CFrame` :
+- `CFrame.new(position)` : une position, orientation par défaut ;
+- `CFrame.lookAt(depuis, vers)` : placé en `depuis`, l'avant tourné vers
+  `vers` (caméra de la manche 1).
+
+Repère tourné à la main dans Studio : repérer sa face avant en lui ajoutant un
+`Decal` (face `Front` par défaut), ou utiliser la barre de commandes (section
+suivante), qui donne directement la bonne orientation.
 
 ### Caméra fixe : placer un repère dans la scène
 Plutôt que calculer la position par trigonométrie, **poser la caméra à la
@@ -1147,13 +1290,82 @@ main dans Studio** :
 3. Dans le script : `camera.CFrame = repere.CFrame`. Le champ de vision peut
    être un *Attribute* du repère (`ChampDeVision`).
 
+**Caméra « au ras du sol »** : le repère donne la **position et**
+l'orientation. Une Part créée avec `+` est posée **au sol** : la tourner ne
+la monte pas, la caméra reste à sa hauteur. Il faut aussi la **monter**
+(`Position`, 2ᵉ nombre) et la **reculer**, puis l'incliner vers le bas.
+
+**Repère non ancré** : sans `Anchored` coché, la Part est soumise à la
+**physique** dès le lancement du test : elle tombe, rebondit, roule… et la
+caméra, qui recopie son `CFrame` à chaque image, tombe avec elle. Avec
+`CanCollide` décoché en plus, elle traverse le sol, tombe dans le vide et
+Roblox la détruit (sous `Workspace.FallenPartsDestroyHeight`, -500 par
+défaut) : la caméra affiche alors « introuvable ». Toujours **ancrer** un
+repère, un décor ou un sol.
+
+Régler l'orientation à la main : **Propriétés** → `Orientation` (degrés,
+`X, Y, Z`). L'avant d'une Part est son axe `-Z` ; `Orientation = -50, 0, 0`
+l'incline de **50° vers le bas** en regardant vers le nord (`-Z`) ; le 2ᵉ
+nombre la fait pivoter à l'horizontale (`180` = regarder vers le sud).
+Outil **Tourner** : `Ctrl+4`, anneaux de couleur.
+
+Précisions pas à pas :
+- **Créer le modèle de la map** : sélectionner les objets de la scène
+  (`Ctrl` + clic dans l'Explorateur), `Ctrl+G` pour les grouper en `Model`,
+  `F2` pour le renommer `Manche2`. Pas encore de scène : Explorateur →
+  survoler `Workspace` → `+` → `Model`.
+- **Créer la Part** : survoler `Manche2` → `+` → taper `Part` → `Entrée` ;
+  `F2` → `RepereCamera`. Taille conseillée `1, 1, 1`, `CastShadow` décoché.
+  Garder `Transparency` à 0,5 le temps de la placer, puis 1.
+- **Même champ de vision que le jeu** : la vue de Studio est à 70°, la
+  caméra du jeu à 50° : le cadrage serait plus serré en jeu. Avant de cadrer,
+  taper dans la barre de commandes `workspace.CurrentCamera.FieldOfView = 50`
+  (ou mettre l'attribut `ChampDeVision` du repère à 70).
+- **Naviguer dans la vue** : partie 8 (clic droit maintenu, `ZQSD`, molette,
+  `F` pour centrer sur l'objet sélectionné).
+
 Le repère doit être visible du client : dans `Workspace` (ou
 `ReplicatedStorage`), **pas** dans `ServerStorage`. Si la map est un jour
 clonée depuis `ServerStorage`, le repère voyage avec elle.
 
+⚠️ **Streaming** : si `Workspace.StreamingEnabled` est coché (réglage par
+défaut des places récentes), le client ne reçoit que les parties de la map
+**proches de son personnage**. Un repère, ou toute une scène, loin du joueur
+peut donc ne pas exister chez lui. Pistes : ranger le repère dans un `Model`
+dont la propriété `ModelStreamingMode` vaut `Persistent` (toujours envoyé),
+et faire apparaître les joueurs dans la scène de la manche (c'est le cas en
+vrai jeu). Pour un test rapide, décocher `StreamingEnabled`.
+
+**Symptôme typique du streaming** : côté client, le `Model` de la map est
+là, ses objets non physiques aussi (`Configuration`), mais **ses Parts
+manquent** (`RepereCamera` introuvable), alors qu'elles sont bien dans la
+scène en mode édition. Le client reçoit les Parts **progressivement après
+son arrivée** : un script qui cherche une Part dès son démarrage passe
+souvent avant elle, même proche du joueur. Solutions : décocher
+`Workspace.StreamingEnabled` (simple, adapté à de petites maps), ou attendre
+la Part avec `WaitForChild("RepereCamera", 5)`.
+
 Une caméra fixe pourrait n'être placée qu'une fois, mais la replacer à chaque
 image ne coûte rien et évite qu'elle soit déplacée par erreur (réapparition,
 caméra par défaut de Roblox).
+
+### Régler une caméra depuis l'éditeur, en direct
+Les réglages de design d'une caméra (angle, distance, champ de vision,
+vitesse) peuvent être des **attributs d'un objet de la scène**, lus par le
+script **à chaque image** :
+- l'objet doit être **visible du client** (la caméra tourne chez lui) : dans
+  la map de la manche (`Workspace > Manche1 > ReglagesCamera`, une
+  `Configuration`), **pas** dans `ServerStorage` (organisation retenue :
+  section « Une caméra par manche ») ;
+- les constantes du script deviennent les **valeurs par défaut**
+  (`reglages:GetAttribute("Angle") or ANGLE`), utilisées si l'attribut manque ;
+- recalculer à chaque image ce qui en dépend (le décalage de la caméra) :
+  quelques `sin` / `cos` par image ne coûtent rien.
+
+**Pendant un test**, en **vue client** (la caméra est celle du client),
+modifier un attribut dans **Propriétés** : la caméra change aussitôt. Les
+modifications faites pendant un test sont perdues à l'arrêt : noter les
+bonnes valeurs et les reporter en mode édition.
 
 ### Caméra de côté (jeu de plateforme 2D)
 Roblox n'a **pas de caméra orthographique** (sans perspective). Pour un rendu
@@ -1223,7 +1435,7 @@ constante, arrêter le test (`Shift + F5`) puis relancer `F5`.
 ## 11. Luau : variables, portée et `RunService`
 
 ### Une variable hors des fonctions n'est pas un « attribut »
-Dans `Camera.client.luau`, `pointSuivi`, `racineSuivie`, `hauteurSol` sont
+Dans `CameraMobile.luau`, `pointSuivi`, `racineSuivie`, `hauteurSol` sont
 des **variables locales du script** : déclarées avec `local` au premier
 niveau du fichier, elles sont visibles **partout dans le fichier**, fonctions
 comprises.
@@ -1291,6 +1503,13 @@ Pendant le test, `ServerStorage` n'est visible que côté serveur : onglet
 l'attribut. Comme toute modification faite pendant un test, elle est perdue
 à l'arrêt : reporter la bonne valeur en mode édition.
 
+**Piège : le type de l'attribut.** Le type (`number`, `string`,
+`boolean`…) se choisit **à la création** et ne se modifie plus ensuite. Un
+`ChampDeVision` créé en `string` contient le texte `"50"`, pas le nombre 50 :
+un script qui attend un nombre l'ignore ou plante. Pour corriger :
+supprimer l'attribut et le recréer avec le bon type. `typeof(valeur)` dans
+un `print` montre le type reçu.
+
 **Pourquoi `ServerStorage`** : seul le serveur en a besoin, et Rojo ne le
 gère pas. Ne pas poser d'attributs sur un objet synchronisé par Rojo (un
 script de `src/`, le dossier `Shared`…) : Rojo pourrait les effacer à la
@@ -1301,23 +1520,23 @@ Un module (`.luau` sans `.client` ni `.server`) ne s'exécute pas tout seul :
 il **renvoie une valeur**, en général une table de fonctions, que d'autres
 scripts récupèrent avec `require`.
 ```lua
--- CameraManche2.luau
-local CameraManche2 = {}
+-- CameraFixe.luau
+local CameraFixe = {}
 
-function CameraManche2.demarrer()
+function CameraFixe.demarrer()
 	-- ...
 end
 
-function CameraManche2.mettreAJour(dt)
+function CameraFixe.mettreAJour(dt)
 	-- ...
 end
 
-return CameraManche2
+return CameraFixe
 ```
 ```lua
--- Camera.client.luau, dans le même dossier Client
-local CameraManche2 = require(script.Parent.Cameras.CameraManche2)
-CameraManche2.demarrer()
+-- Manche2.luau, dans le dossier Manches (à côté du dossier Cameras)
+local CameraFixe = require(script.Parent.Parent.Cameras.CameraFixe)
+CameraFixe.demarrer()
 ```
 - Le module est exécuté **une seule fois**, au premier `require` ; les
   `require` suivants renvoient la même table (ses variables locales sont
@@ -1326,6 +1545,132 @@ CameraManche2.demarrer()
   un `LocalScript` tourne chez le client.
 - Côté Unity : une classe statique, ou un composant dont on appelle les
   méthodes.
+
+**`FindFirstChild` et `WaitForChild` ne cherchent que les enfants
+directs** : `ReplicatedStorage:FindFirstChild("Configuration")` ne voit pas
+`ReplicatedStorage > Shared > Configuration`. Pour descendre, enchaîner
+les niveaux comme un chemin de fichier :
+`ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Configuration")`
+(ou `ReplicatedStorage.Shared.Configuration`, qui plante si un niveau
+manque). `FindFirstChild(nom, true)` cherche dans **tous** les descendants
+(à éviter : le résultat dépend de ce qui traîne ailleurs).
+
+**Configuration partagée entre serveur et client** (réglée dans
+l'éditeur) : une `Configuration` rangée **directement** dans
+`ReplicatedStorage` (par exemple `ConfigPartie`, attribut `Manche`), lue
+des deux côtés :
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local configPartie = ReplicatedStorage:WaitForChild("ConfigPartie")
+local manche = configPartie:GetAttribute("Manche")
+```
+- Une `Configuration` **ne se charge pas avec `require`** (réservé aux
+  `ModuleScript`) : on la trouve (`WaitForChild`) puis on lit ses attributs.
+- Les attributs sont sur l'**objet** `ConfigPartie`, pas sur le service :
+  `ReplicatedStorage:GetAttribute("Manche")` ne les voit pas.
+- **Pas dans `Shared`** : ce dossier est le reflet exact de `src/shared/`,
+  Rojo peut supprimer ce qu'on y crée dans Studio (partie 2).
+- Le serveur peut changer la valeur pendant la partie
+  (`configPartie:SetAttribute("Manche", "Manche2")`) : les clients la
+  reçoivent et peuvent réagir avec `GetAttributeChangedSignal`.
+
+**Module partagé entre serveur et client** : un module de `src/shared/`
+(→ `ReplicatedStorage > Shared`) peut être chargé par les deux côtés :
+`require(game:GetService("ReplicatedStorage").Shared.Manches)`. Idéal pour
+ce qui doit être **identique** des deux côtés : noms (`"Manche"`, liste des
+manches), valeurs de règles, petites fonctions (`obtenir()`,
+`quandElleChange(fonction)`).
+
+⚠️ Le **code** est partagé, pas la **mémoire** : le serveur et chaque client
+exécutent **chacun leur copie** du module. Une variable modifiée dans le
+module côté serveur ne change pas chez les clients. Une valeur qui doit
+circuler (la manche en cours) passe par quelque chose de **répliqué** : un
+attribut posé par le serveur sur `ReplicatedStorage`. Le module partagé sert
+alors à lire et écrire cet attribut toujours de la même façon. Côté Unity :
+une classe statique compilée dans le serveur **et** dans le client, chacun
+avec sa mémoire.
+
+**Les caméras vues comme des classes** : `CameraMobile` et
+`CameraFixe` sont deux modules qui exposent **les mêmes fonctions**
+(`configurer`, `demarrer`, `mettreAJour`), comme deux classes qui implémentent la même
+interface en C# (`ICamera`). Chaque manche choisit l'une des deux et la
+configure ; le chef d'orchestre ne connaît que l'interface et branche la
+fonction `mettreAJour` de la caméra de la manche. C'est le patron de conception *Strategy*. Nuance : un module
+n'existe qu'en **un seul exemplaire** (pas de `new`), ce qui suffit ici,
+puisqu'un joueur n'a qu'une caméra. De vraies classes à plusieurs instances
+existent en Luau (avec `setmetatable`), à voir le jour où on en aura besoin.
+
+**Cette interface n'est écrite nulle part par défaut** : c'est une
+**convention** (on parle de *duck typing* : « si ça a `configurer`,
+`demarrer` et `mettreAJour`, c'est une caméra »). Rien ne vérifie qu'un module la respecte ;
+une fonction oubliée ne se remarque qu'à l'exécution
+(`attempt to call a nil value`).
+
+On peut l'écrire avec les **types de Luau** (vérification facultative, faite
+par l'éditeur, sans effet à l'exécution) :
+```lua
+--!strict
+type Camera = {
+	configurer: (attributs: { [string]: any }) -> (),
+	demarrer: () -> (),
+	mettreAJour: (dt: number) -> (),
+}
+
+local cameras: { Camera } = {
+	require(script.Parent.Cameras.CameraMobile),
+	require(script.Parent.Cameras.CameraFixe),
+}
+```
+- `--!strict` en **première ligne** active la vérification stricte du
+  fichier (`--!nonstrict` par défaut).
+- Un module qui ne respecte pas le type est souligné dans l'éditeur de
+  scripts de Studio et listé dans la fenêtre **Analyse de script** (onglet
+  **Affichage**, *Script Analysis*). Un éditeur externe le fait aussi avec
+  l'extension *Luau Language Server* (avec Rojo, elle a besoin d'un fichier
+  `sourcemap.json`).
+- Pour partager un type entre fichiers : `export type` dans un module, puis
+  `local Types = require(...)` et `Types.Camera`.
+
+### Des attributs sur un script, comme des `[SerializeField]` ?
+**Dans Roblox seul : oui.** Un script est un objet comme un autre : on peut
+lui ajouter des attributs dans **Propriétés**, et il les lit avec
+`script:GetAttribute("VitesseMarche")`. C'est très proche d'un champ
+`[SerializeField]` d'un composant Unity.
+
+**Lire l'attribut d'un script** :
+- le script lui-même : `script:GetAttribute("Manche")`. `script` est une
+  variable prédéfinie dans chaque script : l'objet du script qui s'exécute
+  (côté Unity : `this`, ou `gameObject` pour le composant) ;
+- un autre script : passer par son chemin dans l'Explorateur, par exemple
+  `game:GetService("ServerScriptService").Server.Manches:GetAttribute("Manche")` ;
+- suivre ses changements : `script:GetAttributeChangedSignal("Manche"):Connect(...)`.
+
+Un script de `StarterPlayerScripts` est **copié** dans chaque joueur : la
+copie garde les attributs du modèle, mais chaque joueur a la sienne (le
+serveur ne peut pas la changer pour tout le monde d'un coup).
+
+**Avec Rojo : à éviter.** Les scripts de `src/` sont **créés par Rojo à
+partir des fichiers du PC**, et Rojo ne renvoie rien de Studio vers le PC
+(partie 2). Un attribut ajouté dans Studio sur ces scripts n'est enregistré
+dans aucun fichier, n'est pas dans Git, et risque d'être effacé quand Rojo
+resynchronise le script.
+
+Si on veut quand même un attribut sur un script synchronisé, il se déclare
+**côté PC** : `$attributes` dans `default.project.json`, ou propriété
+`Attributes` dans un fichier `NomDuScript.meta.json` à côté du script (à
+vérifier). Mais on le modifie alors dans un fichier, plus dans l'éditeur :
+autant garder une constante dans le code.
+
+**Règle du projet :**
+
+| Valeur | Où la mettre |
+|---|---|
+| Réglage de design qu'on veut ajuster **dans l'éditeur** (vitesse, champ de vision, durée…) | Attribut sur un **objet de la scène** que Rojo ne gère pas : `Configuration` dans `ServerStorage`, repère de caméra dans `Workspace` |
+| Valeur technique qui change rarement | **Constante** dans le code (en MAJUSCULES, en haut du fichier) |
+
+Côté Unity, l'équivalent le plus proche d'un `[SerializeField]` est donc
+l'attribut posé sur l'**objet de la scène** : c'est lui qui joue le rôle du
+GameObject qu'on règle dans l'*Inspector*.
 
 ### Comment s'exécute un script : une fois, puis il réagit
 1. **Au lancement** (démarrage du serveur pour un `Script`, arrivée du joueur
@@ -1501,6 +1846,15 @@ Pour ne pas bloquer le script indéfiniment : `WaitForChild("Nom", 5)`
 abandonne après 5 secondes et renvoie `nil`. Prévoir alors un `warn` et des
 valeurs par défaut.
 
+**`attempt to index nil with 'FindFirstChild'`** sur un service
+(`ServerStorage`, `ReplicatedStorage`…) : la variable n'a pas été déclarée.
+Seuls `game`, `workspace` et `script` existent d'office ; chaque service se
+récupère en haut du script :
+`local ServerStorage = game:GetService("ServerStorage")`.
+Et côté **client**, `ServerStorage` existe mais est **vide** : son contenu
+n'est jamais envoyé aux joueurs. Tout ce qui y touche (sortir une map,
+lire des réglages) se fait dans un script **serveur**.
+
 **`ContentId: rbxassetid://... failed due to: Asset type does not match
 requested type`** (source *Studio*)
 Une ressource (image, son, accessoire d'avatar…) chargée avec un mauvais type,
@@ -1569,3 +1923,25 @@ avec `+`, qui contient ce `print` par défaut. Le retrouver dans l'Explorateur
 | Caméra de la manche 2 : une fonction avec des `if`, ou une par manche ? | Partie 10 |
 | Placer une caméra fixe à la main (repère, barre de commandes)    | Partie 10    |
 | Écrire et utiliser un `ModuleScript`                              | Partie 11    |
+| Les caméras par manche, ce sont des classes ?                    | Partie 11    |
+| L'interface des caméras est-elle définie quelque part ? (types)  | Partie 11    |
+| Où gère-t-on la manche lue par `GetAttribute("Manche")` ?        | Partie 10    |
+| Différence entre `ReplicatedStorage` et `ServerStorage`          | Partie 9     |
+| Que fait `camera.CFrame = repere.CFrame` ? (`CFrame`)           | Partie 10    |
+| Comment créer le repère de caméra dans Studio ?                  | Partie 10    |
+| Créer les scènes Manche1 et Manche2 (maquette en blocs)          | Partie 8     |
+| Déplacer un objet verticalement                                  | Partie 8     |
+| J'ai tourné le repère mais la caméra reste au ras du sol         | Partie 10    |
+| Le repère a de la physique (non ancré) : il tombe                | Partie 10    |
+| Les attributs d'un script comme des `[SerializeField]` ?         | Partie 11    |
+| Régler la caméra avec des attributs, en direct                   | Partie 10    |
+| Deux caméras (fixe, mobile) réglées par les attributs de chaque manche | Partie 10 |
+| Le Model Manche2 est là mais pas son RepereCamera (streaming)    | Partie 10    |
+| Comment récupérer l'attribut d'un script ?                       | Partie 11    |
+| Relecture du chargeur de manche (« type invalide »), attributs en texte | Partie 11 |
+| Activer / désactiver les autres manches par script               | Partie 1     |
+| Ranger les manches dans ServerStorage par défaut ?               | Partie 1     |
+| `ServerStorage` vaut `nil` dans mon script                        | Partie 12    |
+| Une ressource partagée serveur / client pour la manche ?         | Partie 11    |
+| Charger une Configuration créée dans ReplicatedStorage / Shared  | Partie 11    |
+| La Configuration est dans Shared : comment l'atteindre ?         | Partie 11    |
