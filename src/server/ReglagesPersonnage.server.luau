@@ -30,13 +30,8 @@ local function lireAutorisation(reglages, nom)
 end
 
 local function appliquerReglages(personnage)
-	local shared = ReplicatedStorage:FindFirstChild("Shared")
-	if shared == nil then 
-		warn("Dossier shared non trouvé")
-		return
-	end
-	
-	local configuration = shared:FindFirstChild(CONF)
+
+	local configuration = ReplicatedStorage:FindFirstChild(CONF)
 	if configuration == nil then 
 		warn("Dossier de réglages non trouvé")
 		return
@@ -60,8 +55,6 @@ local function appliquerReglages(personnage)
 		warn("Aucun dossier de réglaegs de personnage")
 		return
 	end
-	
-	print(reglages)
 	
 	local vitesseMarche = reglages:GetAttribute(CONF_PERSO_VITESSE) or 16
 	local hauteurSaut = reglages:GetAttribute(CONF_PERSO_SAUT) or 0

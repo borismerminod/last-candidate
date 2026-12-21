@@ -10,13 +10,7 @@ const PARAM_CONF = "Configuration"
 
 local function chargerManche()
 	-- Côté serveur, tout existe dès le démarrage : pas besoin d'attendre
-	local shared = ReplicatedStorage:FindFirstChild("Shared")
-	if shared == nil then
-		warn("Shared non récupérable")
-		return
-	end
-	
-	local configuration = shared:FindFirstChild(PARAM_CONF)
+	local configuration = ReplicatedStorage:FindFirstChild(PARAM_CONF)
 	if configuration == nil then
 		warn("Confiruation non trouvée")
 		return

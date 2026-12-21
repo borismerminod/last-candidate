@@ -218,9 +218,13 @@ jetables, hors des dossiers gérés par Rojo (voir les pièges ci-dessous).
 
 ### ⚠️ Les pièges
 - **Script modifié dans Studio** → écrasé à la prochaine modification du fichier.
-- **Script créé dans Studio à l'intérieur de `Server`, `Client` ou `Shared`** →
-  ces dossiers sont le reflet exact de `src/`, donc Rojo peut le **supprimer**
-  à la prochaine synchro. Le copier sur le PC avant (voir partie 3).
+- **Objet créé dans Studio à l'intérieur de `Server`, `Client` ou `Shared`**
+  (script, `Configuration`, dossier…) → ces dossiers sont le reflet exact de
+  `src/` : à la connexion suivante, Rojo **supprime** tout ce qui n'existe
+  pas dans `src/`. Symptôme : l'objet disparaît d'une session de travail à
+  l'autre. Pour un script : le copier sur le PC avant (voir partie 3). Pour
+  un objet de réglages : le ranger **hors** de ces dossiers (directement dans
+  `ReplicatedStorage`, `ServerStorage` ou une map), où Rojo n'y touche pas.
 - **Après suppression d'un fichier `init`** (`init.server.luau`…), l'ancien
   script `Server` ou `Client` peut rester dans Studio **à côté** du nouveau
   dossier du même nom, et continuer à s'exécuter (`Hello world, from
@@ -606,6 +610,11 @@ RunService:BindToRenderStep("DeplacementLateral", Enum.RenderPriority.Input.Valu
 - Si le personnage dérive quand même en profondeur (chocs, pentes) : le
   bloquer physiquement sur le plan du parcours (contrainte, ou correction de
   sa position `Z`), à ajouter si on le constate.
+- Version complète dans le projet : `src/client/FiltreDeplacement.client.luau`
+  (lit `AvanceGaucheDroite` / `AvanceAvantArriere` sur le personnage ;
+  attribut absent = autorisé). Il utilise l'**expression `if`** de Luau,
+  équivalent du ternaire `condition ? a : b` de C# :
+  `local x = if gaucheDroite then direction.X else 0`.
 - **Pas de propriété simple** (ni sur le `Humanoid`, ni sur `StarterPlayer`)
   pour interdire un axe de déplacement. La seule solution « moteur » est
   physique : une **`PlaneConstraint`** qui garde la `HumanoidRootPart` sur
@@ -635,7 +644,50 @@ script **`PlayerModule`**, avec deux parties :
   caméra en `Scriptable`).
 
 Visible pendant un test : `Players` → ton nom → `PlayerScripts` →
-`PlayerModule`. ⚠️ Un script nommé `PlayerModule` placé dans
+`PlayerModule`.
+
+**`Infinite yield` sur `WaitForChild("PlayerModule")`** : lister ce que
+contient vraiment `PlayerScripts` au lancement (script client temporaire) :
+```lua
+for _, enfant in joueur:WaitForChild("PlayerScripts"):GetChildren() do
+	print("[Diagnostic] PlayerScripts :", enfant.Name, enfant.ClassName)
+end
+```
+**Filtrer les déplacements sans `PlayerModule`** (version du projet :
+`src/client/FiltreDeplacement.client.luau`) : lire la direction que prend
+le personnage, `humanoid.MoveDirection` (dans le monde, quel que soit
+l'appareil), mettre à zéro l'axe interdit, puis `humanoid:Move(direction,
+false)` (`false` = dans le monde). Branché sur `RunService.PreSimulation` :
+à chaque image, **juste avant la physique**, donc après la lecture des
+commandes. Valable parce que les caméras du jeu regardent toutes vers `-Z`
+(écran gauche / droite = `X`, haut / bas = `Z`).
+
+⚠️ **Constaté ensuite dans ce projet** : même avec une direction filtrée
+bien à zéro, `humanoid:Move(...)` appelé dans `PreSimulation` **ne suffit
+pas**, le personnage avance quand même dans l'axe bloqué : les contrôles de
+Roblox réimposent leur direction après nous. Conclusion : ne pas filtrer
+l'**intention**, bloquer le **mouvement** lui-même (physique) :
+- aucun déplacement (manche 2) : `WalkSpeed = 0` (réglage serveur) ;
+- un seul axe bloqué (manche 3) : à chaque image **après la physique**
+  (`RunService.PostSimulation`), remettre à zéro la vitesse de la
+  `HumanoidRootPart` sur cet axe (`AssemblyLinearVelocity`) et la replacer
+  sur sa position de référence (le client est propriétaire de la physique de
+  son personnage, la correction est donc transmise aux autres).
+  Version du projet : `src/client/FiltreDeplacement.client.luau`
+  (`RunService.PostSimulation`, position de référence relevée quand l'axe
+  devient bloqué, oubliée à chaque nouveau personnage). Déplacer la
+  `HumanoidRootPart` (`racine.CFrame = racine.CFrame + décalage`) déplace
+  tout le personnage, ses pièces y sont soudées.
+
+Constaté dans ce projet (décembre 2026) : `PlayerModule` n'arrive jamais
+dans `PlayerScripts` (attente infinie), alors que le personnage se déplace
+au clavier et qu'aucun objet de la place ne le remplace. Ne pas bâtir de
+fonctionnalité qui dépend du `PlayerModule` sans avoir vérifié sa présence.
+
+Le message de la Sortie tient sur plusieurs lignes : la 1ʳᵉ
+(`Infinite yield possible on '...'`) dit quel objet manque, les lignes
+`Stack Begin` / `Script ..., Line 18` / `Stack End` disent où le script
+attend. ⚠️ Un script nommé `PlayerModule` placé dans
 `StarterPlayerScripts` **remplace** celui de Roblox (avec toutes ses
 commandes) : éviter ce nom.
 
@@ -647,6 +699,16 @@ si le jeu laisse la propriété correspondante de `StarterPlayer` sur
 `UserChoice` (valeur par défaut). Une autre valeur **impose** le mode à tout
 le monde, et le menu indique que le choix est fixé par le développeur
 (*Set by Developer*).
+
+
+**Sur l'objet `Player`** (Explorateur → `Players` → nom du joueur, à ne pas
+confondre avec le personnage dans `Workspace`) on retrouve
+`DevComputerMovementMode` et `DevTouchMovementMode` : la copie, pour ce
+joueur, des réglages de `StarterPlayer`. Un script peut les changer pour un
+seul joueur. Valeur **`Scriptable`** : Roblox **arrête de déplacer** le
+personnage (plus de `ZQSD`, de stick, ni de joystick à l'écran) ; c'est aux
+scripts du jeu de lire les commandes et d'appeler `humanoid:Move`. Contrôle
+total, mais sur mobile il faut alors fabriquer son propre joystick.
 
 ### Régler les contrôles sans script : propriétés de `StarterPlayer`
 | Propriété | Effet |
@@ -831,6 +893,10 @@ Pendant *Play*, on contrôle le personnage comme un joueur (`WASD`/`ZQSD`,
 Si un raccourci avec `Alt` ou `Ctrl+Alt` ne fait rien, il est probablement
 intercepté par le bureau Linux (GNOME/KDE). Le changer dans *Customize
 Shortcuts* ou dans les réglages du bureau.
+
+Interface de Studio trop grande ou trop petite : ce n'est pas un réglage de
+Studio mais de Wine/Vinegar (échelle Qt + DPI de Wine), voir
+`ROBLOX_LINUX.md`, Dépannage.
 
 
 ### Déplacer un objet verticalement
@@ -1871,6 +1937,13 @@ ne s'exécute. Causes habituelles :
 - l'objet est **ailleurs** (autre service, ou rangé dans un sous-dossier) ;
 - la place n'a pas été enregistrée et Studio a été rouvert.
 
+Conséquence fréquente : un `WaitForChild` **au premier niveau** du script
+qui ne se termine jamais bloque **toutes les lignes suivantes**. Si le
+`BindToRenderStep` ou le `:Connect(...)` est en bas du fichier, la fonction
+n'est **jamais appelée**, sans autre erreur que ce message orange. Mettre un
+délai à chaque `WaitForChild` (`WaitForChild(nom, 5)`) et un `warn` si le
+résultat vaut `nil`.
+
 Pour voir ce que contient réellement le conteneur au lancement :
 ```lua
 for _, enfant in ServerStorage:GetChildren() do
@@ -1894,6 +1967,13 @@ récupère en haut du script :
 Et côté **client**, `ServerStorage` existe mais est **vide** : son contenu
 n'est jamais envoyé aux joueurs. Tout ce qui y touche (sortir une map,
 lire des réglages) se fait dans un script **serveur**.
+
+**`Attempted to call require with invalid argument(s)`** : `require` a
+reçu autre chose qu'un `ModuleScript`, le plus souvent **`nil`**. Cas
+typique : `require(PlayerScripts:FindFirstChild("PlayerModule"))` au
+démarrage d'un script client : le module n'est pas encore là,
+`FindFirstChild` (qui n'attend pas) renvoie `nil`. Utiliser
+`WaitForChild("PlayerModule")`.
 
 **`ContentId: rbxassetid://... failed due to: Asset type does not match
 requested type`** (source *Studio*)
@@ -1988,3 +2068,12 @@ avec `+`, qui contient ce `print` par défaut. Le retrouver dans l'Explorateur
 | Bloquer les déplacements avant / arrière                         | Partie 7     |
 | Gérer les autorisations de déplacement depuis ReglagesPersonnage | Partie 7     |
 | Un simple paramètre pour bloquer un axe de déplacement ?         | Partie 7     |
+| Script client qui filtre les déplacements selon les attributs   | Partie 7     |
+| `filtrerDeplacement` n'est jamais appelé (WaitForChild bloquant) | Partie 12    |
+| `WaitForChild("PlayerModule")` bloque à la ligne 18             | Partie 7     |
+| `Attempted to call require with invalid argument(s)`            | Partie 12    |
+| `PlayerModule` n'arrive jamais dans PlayerScripts                | Partie 7     |
+| Ma Configuration dans Shared disparaît d'une session à l'autre   | Partie 2     |
+| `humanoid:Move` filtré à zéro mais le personnage avance quand même | Partie 7   |
+| `DevComputerMovementMode` sur le joueur, valeur `Scriptable`     | Partie 7     |
+| Dans Studio, tout est trop grand : comment réduire ?             | Partie 8, `ROBLOX_LINUX.md` |

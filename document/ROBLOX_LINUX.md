@@ -71,22 +71,44 @@ flatpak list --app | grep -i vinegarhq
 
 - **Studio rame** : dans la config Vinegar, *Graphics Mode* = DXVK, et
   *Graphics Card* = carte dédiée sur un portable à double GPU.
-- **Texte trop petit (écran 4K/5K)** : l'interface Qt de Studio ignore le DPI
-  de Wine, il faut forcer l'échelle Qt (déjà appliqué sur ce PC, avec le DPI Wine à 192) :
+- **Interface trop petite ou trop grande (taille du texte, des panneaux)**
+  Deux réglages agissent ensemble, à adapter à l'écran :
 
-  ```bash
-  # Rendre permanent (2 = 200 %, 1.5 = 150 %)
-  flatpak override --user --env=QT_SCALE_FACTOR=2 org.vinegarhq.Vinegar
+  | Écran                     | `QT_SCALE_FACTOR` | DPI de Wine |
+  |---------------------------|-------------------|-------------|
+  | Full HD (1920×1080)       | aucun (retiré)    | 96 (100 %)  |
+  | 2K / 1440p                | 1.25 ou 1.5       | 120 ou 144  |
+  | 4K / 5K                   | 2                 | 192 (200 %) |
 
-  # Annuler
-  flatpak override --user --unset-env=QT_SCALE_FACTOR org.vinegarhq.Vinegar
-  ```
+  1. **Échelle Qt** : l'interface Qt de Studio (panneaux, menus) ignore le
+     DPI de Wine, elle se règle par une variable d'environnement :
 
-  Complément : DPI de Wine (192 = 200 %, 144 = 150 %, 96 = 100 % d'origine), Studio fermé :
+     ```bash
+     # Forcer une échelle (2 = 200 %, 1.5 = 150 %)
+     flatpak override --user --env=QT_SCALE_FACTOR=2 org.vinegarhq.Vinegar
 
-  ```bash
-  flatpak run --command=sh org.vinegarhq.Vinegar -c 'WINEPREFIX="$HOME/.var/app/org.vinegarhq.Vinegar/data/vinegar/prefixes/studio" "$HOME"/.var/app/org.vinegarhq.Vinegar/data/vinegar/kombucha-*/bin/wine reg add "HKCU\\Control Panel\\Desktop" /v LogPixels /t REG_DWORD /d 192 /f'
-  ```
+     # Revenir à 100 % (écran Full HD)
+     flatpak override --user --unset-env=QT_SCALE_FACTOR org.vinegarhq.Vinegar
+     ```
+
+  2. **DPI de Wine** (192 = 200 %, 144 = 150 %, 120 = 125 %, 96 = 100 %
+     d'origine), Studio fermé ; remplacer `96` par la valeur voulue :
+
+     ```bash
+     flatpak run --command=sh org.vinegarhq.Vinegar -c 'WINEPREFIX="$HOME/.var/app/org.vinegarhq.Vinegar/data/vinegar/prefixes/studio" "$HOME"/.var/app/org.vinegarhq.Vinegar/data/vinegar/kombucha-*/bin/wine reg add "HKCU\\Control Panel\\Desktop" /v LogPixels /t REG_DWORD /d 96 /f'
+     ```
+
+  Vérifier les réglages en place :
+  `cat ~/.local/share/flatpak/overrides/org.vinegarhq.Vinegar` (ligne
+  `QT_SCALE_FACTOR`) et
+  `grep LogPixels ~/.var/app/org.vinegarhq.Vinegar/data/vinegar/prefixes/studio/user.reg`
+  (`c0` = 192, `60` = 96). Fermer **complètement** Studio
+  (`flatpak kill org.vinegarhq.Vinegar`) puis le relancer pour voir l'effet.
+
+  > Historique : réglé d'abord pour un écran 4K (200 % + 192), ce qui rend
+  > tout deux fois trop grand sur les écrans Full HD actuels (1920×1080 et
+  > 1280×1024) → repasser à 100 % (sans `QT_SCALE_FACTOR`, DPI 96).
+
 - **Le dossier du projet n'apparaît pas dans *Save to File* / *Open***
   Ce n'est **pas** un problème de `chmod`. Vinegar tourne dans le **bac à sable
   Flatpak**, qui ne voit que `~/Documents` et `~/Images`, pas le reste du home.
@@ -114,9 +136,9 @@ flatpak list --app | grep -i vinegarhq
   2. Pendant un test (*Play*), baisser la sensibilité dans le menu Roblox
      (Échap → Paramètres) : d'après le forum, elle s'appliquerait aussi à la
      caméra de Studio (non confirmé).
-  3. Le **DPI de Wine** joue sur la vitesse de rotation (voir « Texte trop
-     petit » ci-dessus) : il est réglé à 192 sur ce PC pour la lisibilité. Le
-     changer modifie aussi la taille du texte.
+  3. Le **DPI de Wine** joue sur la vitesse de rotation (voir « Interface
+     trop petite ou trop grande » ci-dessus). Le changer modifie aussi la
+     taille du texte.
   4. Session **X11** au lieu de Wayland (règle le problème d'après le forum).
      Sur les Ubuntu récents, la session « Ubuntu sur Xorg » n'est plus proposée
      à la connexion : solution de dernier recours.

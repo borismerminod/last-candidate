@@ -5,6 +5,7 @@ local CameraMobile = require(script.Parent.Cameras.CameraMobile)
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+const PARAM_CONF = "Configuration"
 const PARAM_MANCHE = "Manche"
 const PARAM_CONF_CAMERA = "ReglagesCamera"
 const PARAM_REPERE_CAMERA = "RepereCamera"
@@ -13,7 +14,14 @@ const PARAM_CAMERA_MOBILE = "Mobile"
 local PARAM_CAMERA_FIXE = "Fixe"
 
 local function chargerManche()
-	local manche = ReplicatedStorage:GetAttribute(PARAM_MANCHE)
+	
+	local configuration = ReplicatedStorage:WaitForChild(PARAM_CONF)
+	if not configuration then
+		warn("Configuration est introuvable")
+		return
+	end
+	
+	local manche = configuration:GetAttribute(PARAM_MANCHE)
 	if not manche then
 		warn("Aucune manche n'est configurée")
 		return
@@ -31,7 +39,6 @@ local function chargerManche()
 	end
 	
 	local typeCamera = reglagesCamera:GetAttribute(PARAM_TYPE_CAMERA)
-	print(typeCamera)
 	if typeCamera == PARAM_CAMERA_FIXE then
 		local repereCamera = map:WaitForChild(PARAM_REPERE_CAMERA)
 		if not(repereCamera == nil) then
