@@ -42,6 +42,7 @@ Tu connais mal l'API Roblox. Tu as des outils qui la connaissent exactement :
 ## Travailler efficacement
 
 - Pour une tâche simple, **n'explore pas le projet** (pas de `ls`, de `glob` ni de recherche générale). Ouvre seulement les fichiers concernés par la demande.
+- **Ne lis que les fichiers explicitement indiqués dans le prompt** (ainsi que les `SKILL.md` des skills appelés). N'ouvre aucun autre fichier sans demande explicite.
 - **Ne crée que les fichiers demandés.**
 - **Ne recopie pas du code existant sans le vérifier** : un fichier du projet peut contenir des erreurs. Passe-le aussi par `rbx_check`.
 - **Réponse courte** : le chemin du fichier (ou le code), une ou deux phrases d'explication, puis le résultat de `rbx_check`. Pas de tableau, pas d'émojis, pas d'instructions pour Roblox Studio sauf si on te les demande.
@@ -59,6 +60,18 @@ Tu connais mal l'API Roblox. Tu as des outils qui la connaissent exactement :
 - Enfant pas encore chargé : `parent:WaitForChild("Nom")`.
 - Les noms de classe écrits entre guillemets doivent aussi être vérifiés avec `rbx_lookup` : `IsA("...")`, `Instance.new("...")`, `FindFirstChildOfClass("...")`. Un mauvais nom ne plante pas, il renvoie juste `false` ou `nil`. Ex : un personnage est un `Model` qui contient un `Humanoid`, il n'existe pas de classe `Character`.
 - Le serveur décide, le client demande : toute logique de jeu importante (points, dégâts, inventaire) se fait dans un `Script` serveur. Un `LocalScript` envoie des demandes via `RemoteEvent` et le serveur les valide.
+
+## Pas de commentaires dans le code
+
+N'ajoute **pas de commentaires** dans le code que tu écris (commentaires de ligne `--` ni blocs `--[[ ]]`), sauf si un skill appelé pour la tâche le demande explicitement.
+
+# Skills
+
+Les skills du projet se trouvent dans `.agent/skills`. Chaque skill est un dossier contenant un `SKILL.md` avec ses instructions détaillées.
+
+- **`module-luau`** : à lire **avant d'écrire un module Luau** (`.agent/skills/module-luau/SKILL.md`). Il impose l'emplacement (`src/shared`, extension `.luau` uniquement), la structure « comme une classe » (attributs privés + méthodes), et exige un plan d'implémentation fourni au préalable.
+- **`commenter-code`** : à lire quand on demande d'ajouter des commentaires dans du code (`.agent/skills/commenter-code/SKILL.md`). Il impose un style unique : une liste de points clairs au-dessus de chaque fonction ; jamais de commentaires sur les variables globales ou les attributs de classe.
+- **`script-luau`** : à lire **avant d'écrire un script serveur ou client** (`.agent/skills/script-luau/SKILL.md`). Il impose le suffixe (`.server.luau`/`.client.luau`), l'emplacement (`src/server`/`src/client`), un script d'orchestration mince avec des fonctions à responsabilité unique, et la délégation de la logique complexe à un ou plusieurs modules.
 
 ## Modèle vérifié : agir à chaque apparition du personnage
 

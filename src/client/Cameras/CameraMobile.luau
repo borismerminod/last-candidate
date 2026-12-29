@@ -1,17 +1,12 @@
--- Caméra mobile : suit le personnage, vue en plongée (manche 1 ; plus tard manche 3).
--- Paramètres (attributs de ReglagesCamera dans la scène de la manche) :
---   Angle (degrés), Distance (studs), ChampDeVision (degrés).
-
 local Players = game:GetService("Players")
 
--- Valeurs utilisées quand la manche ne fournit pas l'attribut
 local DEFAUTS = {
 	Angle = 60,
 	Distance = 55,
 	ChampDeVision = 50,
 }
 
-local VITESSE = 10 -- vitesse de rattrapage du personnage
+local VITESSE = 10
 
 local joueur = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -23,7 +18,9 @@ local hauteurSol = 0
 
 local CameraMobile = {}
 
--- Remplace les paramètres : valeurs par défaut, puis attributs du bon type
+-- Remplace les paramètres de la caméra mobile.
+-- attributs : table d'attributs ; seules les valeurs du même type que les défauts sont reprises.
+-- Repart toujours des valeurs par défaut avant d'appliquer les attributs fournis.
 function CameraMobile.configurer(attributs)
 	parametres = table.clone(DEFAUTS)
 	for nom, valeur in attributs do
@@ -33,21 +30,22 @@ function CameraMobile.configurer(attributs)
 	end
 end
 
+-- Remet le suivi à zéro pour un recalage immédiat sur le personnage.
 function CameraMobile.demarrer()
-	-- Oublier l'ancienne position : recalage immédiat sur le personnage
 	pointSuivi = nil
 	racineSuivie = nil
 end
 
+-- Place la caméra en mode Scriptable derrière le personnage, en plongée.
+-- dt : temps écoulé depuis la dernière image (utilisé pour le lissage du suivi).
+-- Suit le HumanoidRootPart du personnage local ; première apparition = recalage immédiat.
 function CameraMobile.mettreAJour(dt)
-	-- a. Trouver la HumanoidRootPart, sinon return
 	local personnage = joueur.Character
 	local racine = personnage and personnage:FindFirstChild("HumanoidRootPart")
 	if not racine then
 		return
 	end
 
-	-- b. CameraType = Scriptable, champ de vision et décalage selon les paramètres
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = parametres.ChampDeVision
 
@@ -58,7 +56,6 @@ function CameraMobile.mettreAJour(dt)
 		parametres.Distance * math.cos(angleEnRadians)
 	)
 
-	-- c. Nouveau personnage ?
 	local estNouveau = (racine ~= racineSuivie)
 	if estNouveau then
 		racineSuivie = racine
@@ -68,15 +65,12 @@ function CameraMobile.mettreAJour(dt)
 	local pointVoulu = Vector3.new(racine.Position.X, hauteurSol, racine.Position.Z)
 
 	if estNouveau then
-		-- oui → recalage immédiat
 		pointSuivi = pointVoulu
 	else
-		-- non → rapprochement doux
 		local alpha = 1 - math.exp(-VITESSE * dt)
 		pointSuivi = pointSuivi:Lerp(pointVoulu, alpha)
 	end
 
-	-- d. Placer la caméra
 	camera.CFrame = CFrame.lookAt(pointSuivi + decalage, pointSuivi)
 end
 

@@ -1,21 +1,7 @@
--- Autorise ou bloque les déplacements du joueur selon les réglages de la manche en cours :
--- attributs de Workspace > <Manche> > ReglagesPersonnage
---   DirectionGaucheDroite : gauche / droite de l'écran (axe X du monde)
---   DirectionAvantArriere : haut / bas de l'écran (axe Z du monde)
--- Valeur acceptée : case à cocher (true / false) ou nombre (1 / 0).
--- Attribut ou réglages absents = déplacement autorisé.
---
--- Blocage physique : à chaque image, juste après la physique, le personnage est
--- remis sur sa position de référence pour chaque axe bloqué, et sa vitesse sur cet
--- axe est annulée. Ne dépend pas des contrôles de Roblox (clavier, manette, mobile).
--- Défaut connu : en appuyant dans une direction bloquée, le personnage se tourne
--- et marche sur place.
--- Suppose une caméra qui regarde vers -Z (toutes les caméras du jeu) : gauche / droite
--- de l'écran = axe X du monde, haut / bas = axe Z.
-
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ConfigManche = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ConfigManche"))
 
 const ATTRIBUT_GAUCHE_DROITE = "DirectionGaucheDroite"
 const ATTRIBUT_AVANT_ARRIERE = "DirectionAvantArriere"
@@ -24,19 +10,20 @@ local joueur = Players.LocalPlayer
 
 local avertissementAffiche = false
 
--- Positions de référence des axes bloqués (nil = axe libre)
 local racineSuivie = nil
 local verrouX = nil
 local verrouZ = nil
 
--- Réglages du personnage pour la manche en cours (nil si introuvables)
+-- Cherche le dossier ReglagesPersonnage de la manche en cours dans Workspace.
+-- Retourne nil si la manche ou le dossier de réglages est introuvable.
 local function trouverReglages()
-	local configuration = ReplicatedStorage:FindFirstChild("Configuration")
-	local manche = configuration and configuration:GetAttribute("Manche")
-	local map = manche and workspace:FindFirstChild(manche)
+	local map = ConfigManche.getManche()
 	return map and map:FindFirstChild("ReglagesPersonnage")
 end
 
+-- Indique si un axe de déplacement est autorisé pour la manche en cours.
+-- reglages : instance ReglagesPersonnage ; attribut : nom de l'attribut à lire.
+-- Attribut absent : autorisé (réglage par défaut). Valeur acceptée : true ou 1.
 local function estAutorise(reglages, attribut)
 	local valeur = reglages:GetAttribute(attribut)
 	if valeur == nil then
@@ -45,6 +32,11 @@ local function estAutorise(reglages, attribut)
 	return valeur == true or valeur == 1
 end
 
+-- Bloque physiquement le personnage local sur les axes interdits par la manche.
+-- Appelée à chaque image juste après la physique (PostSimulation), quels que soient les contrôles.
+-- Annule la vitesse et replace le personnage sur sa position de référence pour chaque axe bloqué.
+-- Oublie les références quand le personnage change (apparition, Reset).
+-- Sans ReglagesPersonnage : déplacements libres, avertissement affiché une seule fois.
 local function bloquerDeplacement()
 	local personnage = joueur.Character
 	local racine = personnage and personnage:FindFirstChild("HumanoidRootPart")
@@ -52,7 +44,6 @@ local function bloquerDeplacement()
 		return
 	end
 
-	-- Nouveau personnage (apparition, Reset) : oublier les anciennes références
 	if racine ~= racineSuivie then
 		racineSuivie = racine
 		verrouX = nil
@@ -74,7 +65,6 @@ local function bloquerDeplacement()
 	local gaucheDroite = estAutorise(reglages, ATTRIBUT_GAUCHE_DROITE)
 	local avantArriere = estAutorise(reglages, ATTRIBUT_AVANT_ARRIERE)
 
-	-- Relever la position de référence au moment où un axe devient bloqué
 	if gaucheDroite then
 		verrouX = nil
 	elseif verrouX == nil then
@@ -87,12 +77,10 @@ local function bloquerDeplacement()
 		verrouZ = racine.Position.Z
 	end
 
-	-- Tout est autorisé : on ne touche à rien
 	if verrouX == nil and verrouZ == nil then
 		return
 	end
 
-	-- 1. Annuler la vitesse sur les axes bloqués
 	local vitesse = racine.AssemblyLinearVelocity
 	racine.AssemblyLinearVelocity = Vector3.new(
 		if verrouX then 0 else vitesse.X,
@@ -100,7 +88,6 @@ local function bloquerDeplacement()
 		if verrouZ then 0 else vitesse.Z
 	)
 
-	-- 2. Replacer le personnage sur sa position de référence (tout le corps suit la racine)
 	local position = racine.Position
 	local ecartX = if verrouX then verrouX - position.X else 0
 	local ecartZ = if verrouZ then verrouZ - position.Z else 0
@@ -109,5 +96,4 @@ local function bloquerDeplacement()
 	end
 end
 
--- Juste après la physique : on corrige le résultat, quoi qu'aient fait les contrôles
 RunService.PostSimulation:Connect(bloquerDeplacement)

@@ -2,7 +2,8 @@
 
 Notes rassemblées pendant le développement de **THE LAST CANDIDATE** (premier
 jeu Roblox), rangées par thème. L'installation de Studio sous Linux est dans
-`ROBLOX_LINUX.md`.
+`ROBLOX_LINUX.md`. La génération de ressources par IA (images, 3D, sons) avec
+ComfyUI est dans `COMFYUI_FAQ.md`.
 
 ---
 
@@ -210,6 +211,12 @@ reprises : arrêter (`Shift + F5`) et relancer.
 conteneur (`ServerScriptService`, `StarterPlayerScripts`…) → bouton `+` →
 `Script`, `LocalScript` ou `ModuleScript`. Ici, à réserver aux essais
 jetables, hors des dossiers gérés par Rojo (voir les pièges ci-dessous).
+
+⚠️ **« X is not a ModuleScript »** au moment d'un `require` : le fichier a
+une extension de script (`.client.luau` ou `.server.luau`), Rojo en a donc
+fait un `LocalScript` ou un `Script`. Un module s'écrit **sans** `.client` ni
+`.server` : `ConfigManche.luau`. Renommer le fichier suffit, Rojo remplace
+l'objet dans Studio.
 
 ### Vérifier soi-même (Rojo lancé, Studio connecté)
 1. Modifier `src/server/init.server.luau` → le script change aussitôt dans Studio ✅
@@ -1680,6 +1687,34 @@ local manche = configPartie:GetAttribute("Manche")
   (`configPartie:SetAttribute("Manche", "Manche2")`) : les clients la
   reçoivent et peuvent réagir avec `GetAttributeChangedSignal`.
 
+**Où ranger un module selon qui l'utilise** :
+
+| Dossier du projet | Dans Studio | Qui peut faire `require` |
+|---|---|---|
+| `src/client/` | `StarterPlayerScripts > Client` (copié dans chaque joueur) | Les scripts **client** |
+| `src/server/` | `ServerScriptService > Server` | Les scripts **serveur** (invisible des clients) |
+| `src/shared/` | `ReplicatedStorage > Shared` | **Les deux** |
+
+Un module de `src/client/` est techniquement lisible par le serveur (via
+`StarterPlayer`), mais ce n'est pas sa place : un module utile aux deux côtés
+va dans `src/shared/`.
+
+**Importer un module de `Shared`** : `require` reçoit **l'objet
+`ModuleScript`** (pas un chemin de fichier comme un `import` ou un `using`).
+On va le chercher dans l'arborescence de Studio :
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Script serveur : tout existe déjà au démarrage
+local ConfigManche = require(ReplicatedStorage.Shared.ConfigManche)
+
+-- Script client : Shared peut arriver juste après le démarrage du script
+local ConfigManche = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ConfigManche"))
+```
+Le fichier doit s'appeler `ConfigManche.luau` (sans `.client` ni `.server`),
+sinon ce n'est pas un `ModuleScript` (partie 2). Le nom utilisé dans le
+`require` est le nom du fichier sans l'extension.
+
 **Module partagé entre serveur et client** : un module de `src/shared/`
 (→ `ReplicatedStorage > Shared`) peut être chargé par les deux côtés :
 `require(game:GetService("ReplicatedStorage").Shared.Manches)`. Idéal pour
@@ -1695,6 +1730,58 @@ attribut posé par le serveur sur `ReplicatedStorage`. Le module partagé sert
 alors à lire et écrire cet attribut toujours de la même façon. Côté Unity :
 une classe statique compilée dans le serveur **et** dans le client, chacun
 avec sa mémoire.
+
+**Une variable « publique » dans un module** : tout ce qu'on range dans la
+table renvoyée par le module (`ConfigManche.manche = ...`) est lisible et
+modifiable par tous les scripts qui font `require`. Le module n'est exécuté
+qu'**une fois par côté** : tous les `require` d'un même côté reçoivent **la
+même table**, donc une valeur posée par un script est vue par les autres.
+Côté Unity : un champ `public static`.
+```lua
+local ConfigManche = {}
+
+ConfigManche.configuration = nil   -- l'objet Configuration (ReplicatedStorage)
+ConfigManche.manche = nil          -- le Model de la manche en cours (Workspace)
+
+function ConfigManche.chargerConfiguration(nomConfig)
+	local configuration = ConfigManche.attendreConfiguration()
+	local manche, erreur = ConfigManche.getManche(configuration)
+	-- ... (vérifications)
+	ConfigManche.configuration = configuration   -- mémorisés pour les autres scripts
+	ConfigManche.manche = manche
+	-- ...
+end
+
+return ConfigManche
+```
+Dans un autre script : `print(ConfigManche.manche.Name)`.
+
+⚠️ Pièges :
+- Ce **n'est pas un attribut Roblox** (`SetAttribute`) : c'est une case
+  d'une table Luau, invisible dans la fenêtre Propriétés.
+- **Un exemplaire par côté** : la valeur posée côté serveur n'existe pas chez
+  les clients, et inversement. Chaque côté remplit la sienne.
+- **`nil` tant que personne ne l'a remplie** : lire `ConfigManche.manche`
+  avant l'appel à `chargerConfiguration` donne `nil`. Une fonction qui
+  remplit la valeur la première fois puis la renvoie (« cache ») évite ce
+  piège :
+  ```lua
+  function ConfigManche.obtenirManche()
+  	if ConfigManche.manche == nil then
+  		-- la chercher et la mémoriser
+  	end
+  	return ConfigManche.manche
+  end
+  ```
+- **Ne pas la recopier trop tôt** : `local manche = ConfigManche.manche` en
+  haut d'un script copie la valeur du moment (souvent `nil`) ; écrire
+  `ConfigManche.manche` au moment où on s'en sert.
+- **Photo à un instant** : si la manche change en cours de partie (attribut
+  `Manche` modifié), la valeur mémorisée devient fausse. Il faudra alors la
+  remettre à jour avec `GetAttributeChangedSignal("Manche")`.
+- Éviter les `WaitForChild` sans délai **au premier niveau** du module (hors
+  fonction) : ils s'exécutent pendant le `require` et bloquent le script qui
+  charge le module.
 
 **Les caméras vues comme des classes** : `CameraMobile` et
 `CameraFixe` sont deux modules qui exposent **les mêmes fonctions**
@@ -1987,6 +2074,618 @@ avec `+`, qui contient ce `print` par défaut. Le retrouver dans l'Explorateur
 
 ---
 
+## 13. Interface (UI) : les boutons d'action de la manche 2
+
+Besoin (`3C.md`, 2.2) : une barre de 6 boutons en bas de l'écran ; un clic (ou
+un toucher, une touche `1` à `6`, un bouton de manette) choisit l'action ; le
+premier choix est définitif (M2-K6) ; le **serveur** vérifie la réponse.
+
+### Les objets d'interface
+
+| Objet Roblox | Rôle | Côté Unity |
+|---|---|---|
+| `ScreenGui` | Un « écran » d'interface posé sur la vue du joueur | `Canvas` (Screen Space - Overlay) |
+| `Frame` | Un rectangle qui regroupe d'autres éléments | `Panel` (Image + RectTransform) |
+| `TextButton` / `ImageButton` | Bouton avec texte / avec image (icône) | `Button` |
+| `TextLabel` / `ImageLabel` | Texte / image non cliquables | `Text` / `Image` |
+| `UIListLayout` | Aligne les enfants en ligne ou en colonne | `Horizontal / Vertical Layout Group` |
+| `UIGridLayout` | Range les enfants en grille | `Grid Layout Group` |
+| `UIAspectRatioConstraint` | Garde les proportions (bouton carré sur tous les écrans) | `Aspect Ratio Fitter` |
+| `UICorner`, `UIStroke` | Coins arrondis, contour | Sprite arrondi, `Outline` |
+
+### Où la construire : dans Studio, dans `StarterGui`
+L'interface se **construit à la souris dans Studio**, comme la map : c'est de
+la scène, pas du code. On la range dans **`StarterGui`** : à chaque
+apparition, Roblox copie son contenu dans **`Players > <joueur> > PlayerGui`**,
+et c'est cette copie que le joueur voit (même principe que
+`StarterPlayerScripts`, partie 9).
+
+**`PlayerGui` est créé par Roblox**, on ne le crée jamais soi-même. À
+l'arrivée d'un joueur, Roblox ajoute dans `Players` un objet `Player` à son
+nom, avec quatre dossiers :
+
+| Dossier | Rempli avec | Rôle |
+|---|---|---|
+| `PlayerGui` | La copie de `StarterGui` | L'interface que **ce** joueur voit |
+| `PlayerScripts` | La copie de `StarterPlayerScripts` | Ses scripts client |
+| `Backpack` | La copie de `StarterPack` | Ses outils (inventaire) |
+| `StarterGear` | Vide | Outils redonnés à chaque apparition |
+
+En mode édition, `Players` est vide : on ne voit `PlayerGui` qu'**en test**
+(Play), dans `Players > <ton nom> > PlayerGui`. Côté Unity : `StarterGui` est
+le prefab, `PlayerGui` l'instance de chaque joueur. Dans un `LocalScript`,
+on y accède par `Players.LocalPlayer:WaitForChild("PlayerGui")` ; le
+`WaitForChild` est une précaution, il est presque toujours déjà là.
+
+`StarterGui` n'est pas dans `default.project.json` : **Rojo n'y touche pas**,
+rien n'y sera effacé. Elle est sauvegardée avec la place (cloud + instantanés
+dans `places/`).
+
+Pour la manche 2, une arborescence possible :
+```
+StarterGui
+└── BoutonsActions        (ScreenGui)  ResetOnSpawn = false
+    └── Barre             (Frame)      en bas de l'écran
+        ├── UIListLayout               FillDirection = Horizontal, centré
+        ├── Asseoir       (TextButton) attribut Action = "Asseoir"
+        ├── Danser        (TextButton) attribut Action = "Danser"
+        └── ...                        (6 boutons)
+```
+- Créer : survoler `StarterGui` dans l'Explorateur → **`+`** → `ScreenGui`,
+  puis `+` sur le `ScreenGui` → `Frame`, etc.
+- Tant que la `ScreenGui` est sélectionnable dans l'Explorateur, elle
+  s'affiche dans la vue de Studio : on la règle en direct.
+- **`ResetOnSpawn = false`** : sinon l'interface est recréée (et les scripts
+  perdent leurs boutons) à chaque réapparition du personnage.
+- Un **attribut `Action`** (texte) sur chaque bouton : le script lit le nom de
+  l'action sans dépendre du texte affiché, qu'on pourra changer librement.
+
+⚠️ **Le `UIListLayout` n'est pas un conteneur.** C'est un réglage posé **à
+côté** des boutons, au même niveau, dans la `Frame` : il range ses **frères**.
+Un bouton glissé **dans** le `UIListLayout` disparaît de l'écran, car Roblox
+n'affiche que les éléments dont le parent est un élément d'interface
+(`Frame`, `ScreenGui`…). Même chose pour `UICorner`, `UIStroke`,
+`UIAspectRatioConstraint` : ils modifient leur **parent** et ne contiennent
+rien. Côté Unity : un `Layout Group` est un composant du `Panel`, pas un
+objet enfant.
+```
+Barre (Frame)              ✅           Barre (Frame)              ❌
+├── UIListLayout                        └── UIListLayout
+├── Asseoir (TextButton)                    └── Asseoir (invisible)
+└── Danser (TextButton)
+```
+Autres causes d'un bouton invisible : la `Frame` parente a une taille nulle
+(`Size` à `{0, 0}, {0, 0}`, et le bouton en *Scale* fait alors 0 aussi), ou la
+`ScreenGui` a `Enabled` décoché. L'ordre des boutons dans la barre se règle
+avec leur propriété `LayoutOrder` (1, 2, 3…), pas avec l'ordre de
+l'Explorateur (qui est alphabétique).
+
+### Tailles et positions : `UDim2` (Scale + Offset)
+Chaque élément a une **`Size`** et une **`Position`** de type `UDim2`, en deux
+parties par axe : `{Scale, Offset}`.
+- **Scale** : une fraction du parent (`0.5` = la moitié). **À privilégier** :
+  s'adapte à toutes les tailles d'écran.
+- **Offset** : des pixels fixes. Un bouton de 100 pixels est énorme sur
+  téléphone et minuscule sur grand écran.
+
+Réglages de départ pour la barre :
+
+| Élément | Propriété | Valeur | Effet |
+|---|---|---|---|
+| `Barre` | `AnchorPoint` | `0.5, 1` | Le point d'accroche est le milieu du bord bas |
+| `Barre` | `Position` | `{0.5, 0}, {1, -10}` | Centrée, collée en bas (10 pixels de marge) |
+| `Barre` | `Size` | `{0.9, 0}, {0.18, 0}` | 90 % de la largeur, 18 % de la hauteur |
+| `Barre` | `BackgroundTransparency` | `1` | Barre invisible, seuls les boutons se voient |
+| Chaque bouton | `Size` | `{0.15, 0}, {1, 0}` | 6 boutons de 15 % côte à côte |
+| Chaque bouton | + `UIAspectRatioConstraint` | `AspectRatio = 1` | Reste carré |
+
+### Ancrer un élément, comme dans Unity
+Pas de sélecteur d'ancres (*Anchor Presets*) dans Roblox : l'ancrage se
+fait avec **deux propriétés** combinées.
+
+| Unity (`RectTransform`) | Roblox | Rôle |
+|---|---|---|
+| *Pivot* | `AnchorPoint` | Le point **de l'élément** qui sert de repère : `0, 0` = coin haut-gauche, `0.5, 1` = milieu du bord bas |
+| *Anchors* (position de l'ancre dans le parent) | Partie **Scale** de `Position` | **Où** ce point se place dans le parent : `{0.5, 0}, {1, 0}` = milieu du bas |
+| *Pos X / Pos Y* (décalage depuis l'ancre) | Partie **Offset** de `Position` | Marge en pixels : `{1, -10}` = 10 pixels au-dessus du bas |
+| *Stretch* (ancres min / max écartées) | Partie **Scale** de `Size` | `{1, 0}` = toute la largeur du parent |
+| *Left / Right* en mode stretch | Offset **négatif** de `Size` | `{1, -20}` = toute la largeur moins 20 pixels |
+
+Les « presets » les plus courants :
+
+| Ancré… | `AnchorPoint` | `Position` |
+|---|---|---|
+| En haut à gauche | `0, 0` | `{0, 0}, {0, 0}` |
+| En haut au centre | `0.5, 0` | `{0.5, 0}, {0, 0}` |
+| Au centre | `0.5, 0.5` | `{0.5, 0}, {0.5, 0}` |
+| En bas au centre | `0.5, 1` | `{0.5, 0}, {1, 0}` |
+| En bas à droite | `1, 1` | `{1, 0}, {1, 0}` |
+
+Règle : **mettre les mêmes valeurs** dans `AnchorPoint` et dans la partie
+Scale de `Position`. L'élément reste alors collé à ce bord, quelle que soit
+la taille de l'écran.
+
+⚠️ **Ne pas placer l'élément à la souris.** Le glisser dans la vue de Studio
+réécrit sa `Position` avec des valeurs quelconques (par exemple
+`{0.197, 0}, {0.847, 0}`) et laisse `AnchorPoint` à `0, 0` : l'élément semble
+bien placé sur cet écran, mais se décale sur un écran d'une autre largeur.
+Symptôme typique : les boutons sont centrés **dans** la barre (grâce au
+`UIListLayout`), mais la barre n'est pas centrée à l'écran. Taper les valeurs
+dans les Propriétés.
+
+Compléments utiles :
+- **`UISizeConstraint`** (dans l'élément) : taille minimale / maximale en
+  pixels, pour que la barre ne devienne ni minuscule sur téléphone ni géante
+  sur un grand écran.
+  Valeurs de départ pour la barre de la manche 2 (`Size` = `{0.9, 0}, {0.18, 0}`,
+  boutons carrés à 15 % de la largeur) :
+
+  | Propriété | Valeur | Pourquoi |
+  |---|---|---|
+  | `MinSize` | `360, 60` | Boutons d'au moins ≈ 55 pixels : assez grands pour le pouce (les guides mobiles visent 44 à 48 au minimum) |
+  | `MaxSize` | `720, 120` | Sur un écran de PC en 1920 × 1080, la barre ferait sinon 1728 × 194 pixels : boutons d'environ 108 pixels au lieu de 190 |
+
+  Ce sont des pixels « logiques » : un téléphone en paysage fait environ
+  800 × 380, quelle que soit la finesse de son écran. Avec ces valeurs, la
+  taille n'est contrainte que sur les grands écrans ; sur téléphone, la
+  barre garde ses 90 % × 18 %. À ajuster à l'émulateur d'appareil, en
+  vérifiant que la barre ne passe pas sous le joystick et le bouton de saut
+  tactiles de Roblox (coins bas gauche et bas droit).
+- **`UIPadding`** (dans la `Frame`) : marges intérieures, comme le *Padding*
+  d'un `Layout Group`.
+- **`ScreenGui.ScreenInsets`** : `DeviceSafeInsets` garde l'interface hors
+  des encoches et des bords arrondis des téléphones (la *Safe Area* d'Unity).
+
+**Vérifier sur téléphone** : onglet **Test** → **émulateur d'appareil
+(Device)**, choisir un téléphone. C'est là qu'on voit si les boutons restent
+assez grands pour le pouce (sinon : `UIGridLayout`, deux rangées de 3).
+
+### Réagir au clic : `Activated`
+L'interface est **côté client** : c'est un `LocalScript` (`src/client/`) qui
+écoute les boutons, dans la copie du joueur (`PlayerGui`).
+
+**« Attacher » du code à un bouton** : Roblox n'a pas d'équivalent du champ
+`On Click ()` de l'Inspector d'Unity, où l'on glisse une méthode. On
+**branche une fonction en code** sur l'événement du bouton
+(`bouton.Activated:Connect(fonction)`), comme un
+`button.onClick.AddListener(fonction)`. Le script ne se met pas **dans** le
+bouton (ce serait un script créé dans Studio, que Rojo ne gère pas) : il est
+dans `src/client/` et va chercher le bouton par son chemin dans `PlayerGui`,
+avec `WaitForChild` (l'interface arrive à l'apparition du personnage).
+
+```lua
+local Players = game:GetService("Players")
+
+local joueur = Players.LocalPlayer
+local ecran = joueur:WaitForChild("PlayerGui"):WaitForChild("BoutonsActions", 5)
+local barre = ecran:WaitForChild("Barre")
+
+local function choisirAction(action)
+	print("Action choisie :", action)
+end
+
+for _, bouton in barre:GetChildren() do
+	if bouton:IsA("GuiButton") then          -- TextButton et ImageButton, pas le UIListLayout
+		bouton.Activated:Connect(function()
+			choisirAction(bouton:GetAttribute("Action"))
+		end)
+	end
+end
+```
+- **`Activated`** plutôt que `MouseButton1Click` : il se déclenche à la souris,
+  au toucher **et** à la manette (bouton sélectionné + `A`). Un seul
+  événement pour toutes les plateformes. Côté Unity : `Button.onClick`.
+- **N'afficher l'interface qu'en manche 2** : voir plus bas, « Une
+  interface pour une seule manche ».
+- **Griser / verrouiller** (M2-K6, M2-K7) : `bouton.Interactable = false`
+  désactive le bouton (plus de clic) ; changer en plus `BackgroundColor3` ou
+  `BackgroundTransparency` pour que ça se voie.
+
+### Une interface pour une seule manche
+Chaque manche a **sa ou ses `ScreenGui`**, toutes rangées dans `StarterGui`,
+chacune avec un **attribut `Manche`** (texte, par exemple `Manche2`). Un
+script client coche **`Enabled`** sur celles de la manche en cours et le
+décoche sur les autres. Côté Unity : un `Canvas` par manche, activé ou
+désactivé.
+
+```
+StarterGui
+├── ActionsManche2     (ScreenGui)  attribut Manche = "Manche2"
+├── ChronoManche2      (ScreenGui)  attribut Manche = "Manche2"
+├── DashManche4        (ScreenGui)  attribut Manche = "Manche4"
+└── ...                (sans attribut = interface commune, jamais touchée)
+```
+
+```lua
+local Players = game:GetService("Players")
+
+local function reglerEcran(ecran, nomManche)
+	if not ecran:IsA("ScreenGui") then
+		return
+	end
+	local mancheEcran = ecran:GetAttribute("Manche")
+	if mancheEcran ~= nil then          -- sans attribut : interface commune, on n'y touche pas
+		ecran.Enabled = (mancheEcran == nomManche)
+	end
+end
+
+local function chargerInterface()
+	local manche = ConfigManche.getManche()
+	if manche == nil then
+		return
+	end
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	-- Les copies de StarterGui peuvent arriver APRÈS le démarrage du script
+	playerGui.ChildAdded:Connect(function(ecran)
+		reglerEcran(ecran, manche.Name)
+	end)
+	for _, ecran in playerGui:GetChildren() do
+		reglerEcran(ecran, manche.Name)
+	end
+end
+```
+- **`ChildAdded` + boucle** : même raisonnement que `PlayerAdded` + boucle
+  sur les joueurs (partie 7). Roblox copie `StarterGui` dans `PlayerGui` à
+  l'apparition du personnage, ce qui peut se produire après le démarrage des
+  scripts de `StarterPlayerScripts`.
+- **`ResetOnSpawn = false`** sur chaque `ScreenGui` : sinon elle est recopiée
+  à chaque réapparition et l'état des boutons (grisés, choix fait) est perdu.
+- **Dans Studio** : décocher `Enabled` sur les interfaces des autres manches
+  pour n'en voir qu'une à la fois dans la vue. Le script les règle de toute
+  façon au lancement.
+- **Variante retenue : la `ScreenGui` porte le nom de la manche** (`Manche2`)
+  au lieu d'un attribut. Toutes les interfaces de manche ont `Enabled`
+  **décoché** dans `StarterGui`, et le script n'allume que la bonne :
+  ```lua
+  local ecran = playerGui:WaitForChild(manche.Name, 10)
+  if ecran then
+  	ecran.Enabled = true
+  end
+  ```
+  Pièges : deux `ScreenGui` ne peuvent pas porter le même nom
+  (`WaitForChild` ne renvoie que la première), donc **une seule `ScreenGui`
+  par manche**, avec plusieurs `Frame` dedans si besoin. Et ne **jamais**
+  décocher toutes les autres `ScreenGui` du `PlayerGui` : Roblox y range
+  aussi les siennes, dont **`TouchGui`** (joystick et bouton de saut sur
+  téléphone).
+
+  Pour pouvoir laisser `Enabled` coché dans Studio, parcourir le `PlayerGui`
+  (`GetChildren` + `ChildAdded`, comme plus haut) en ne touchant **que les
+  `ScreenGui` dont le nom commence par `Manche`** :
+  ```lua
+  local function reglerEcran(ecran, nomManche)
+  	if ecran:IsA("ScreenGui") and ecran.Name:sub(1, 6) == "Manche" then
+  		ecran.Enabled = (ecran.Name == nomManche)
+  	end
+  end
+  ```
+  `ecran.Name:sub(1, 6)` : les 6 premiers caractères du nom (`string.sub`).
+  `TouchGui` et les autres interfaces de Roblox ne sont pas touchées.
+- **Variante** : une seule `ScreenGui` et une `Frame` par manche. Même
+  principe avec `Visible` au lieu de `Enabled` (une `Frame` cachée cache tout
+  son contenu).
+- **Les touches `1` à `6`** ne dépendent pas de `Enabled` : ne les relier
+  (`BindAction`) qu'en manche 2, et les détacher (`UnbindAction`) à la fin.
+- **Manche qui change en cours de partie** (plus tard) : relancer le réglage
+  sur `GetAttributeChangedSignal("Manche")` de la `Configuration`.
+
+### Ranger les interfaces dans `ServerStorage` et les mettre dans `StarterGui` au bon moment ?
+Possible, mais **piégeux** : `StarterGui` n'est copié dans `PlayerGui` **qu'à
+l'apparition du personnage**. Une `ScreenGui` placée dans `StarterGui` après
+coup n'arrive pas chez les joueurs déjà apparus, seulement à leur prochaine
+réapparition. Aujourd'hui ça marcherait (la manche est choisie au lancement
+du serveur, avant l'arrivée des joueurs), mais plus le jour où les manches
+s'enchaîneront dans une même partie : les joueurs seront déjà là et ne
+réapparaîtront pas forcément.
+
+Si l'on veut vraiment sortir les interfaces de `StarterGui`, la bonne façon
+est de **copier la `ScreenGui` directement dans le `PlayerGui`** :
+- **Par le serveur** : `ecran:Clone().Parent = joueur.PlayerGui` pour chaque
+  joueur (`PlayerAdded` + boucle). Ce que le serveur met dans un `PlayerGui`
+  est envoyé à ce joueur seulement.
+- **Par le client**, plus simple : ranger les interfaces dans
+  `ReplicatedStorage` (hors de `Shared`, ou dans la map de la manche) et
+  faire `ecran:Clone().Parent = playerGui` dans un `LocalScript`.
+
+Dans les deux cas : `ResetOnSpawn = false` obligatoire (sinon la copie est
+supprimée à la réapparition), et l'interface n'est **plus visible dans la vue
+de Studio** pour la régler : il faut la glisser temporairement dans
+`StarterGui` pour travailler dessus. C'est pourquoi on garde, pour l'instant,
+les interfaces dans `StarterGui` avec l'attribut `Manche`.
+
+### Touches `1` à `6` et manette : `ContextActionService`
+`ContextActionService:BindAction` relie **plusieurs entrées à une même
+fonction**, ce qui colle aux décisions M2-K4 et M2-K5 :
+```lua
+local ContextActionService = game:GetService("ContextActionService")
+
+local function surTouche(nomAction, etat, _entree)
+	if etat == Enum.UserInputState.Begin then   -- à l'appui, pas au relâchement
+		choisirAction(nomAction)
+	end
+	return Enum.ContextActionResult.Sink         -- la touche ne sert à rien d'autre
+end
+
+ContextActionService:BindAction("Asseoir", surTouche, false, Enum.KeyCode.One, Enum.KeyCode.ButtonA)
+-- ... une ligne par action ; UnbindAction("Asseoir") à la fin de la manche
+```
+Les touches du haut s'appellent `One`, `Two`… `Six` (pas les chiffres du pavé
+numérique, `KeypadOne`…). Sur AZERTY, Roblox lit la position : pas besoin de
+`Maj`. `ButtonA`, `ButtonB`, `ButtonX`, `ButtonY`, `ButtonL1`, `ButtonR1` pour
+la manette. Le 3ᵉ argument (`false`) : ne pas créer de bouton tactile
+automatique, on a déjà les nôtres.
+
+### Prévenir le serveur : un `RemoteEvent`
+Le clic a lieu chez le joueur ; c'est le **serveur** qui compte les points
+(`3C.md`, 2.2.5). Un **`RemoteEvent`** transporte le message client → serveur.
+Côté Unity : un `ServerRpc` (Netcode) / une `Command` (Mirror).
+
+1. Créer un `RemoteEvent` nommé `ChoixAction` dans **`ReplicatedStorage`**
+   (les deux côtés doivent le voir), **hors de `Shared`** (Rojo efface ce
+   qu'on y crée dans Studio, partie 2).
+2. Client : `ChoixAction:FireServer(action)`.
+3. Serveur :
+   ```lua
+   ChoixAction.OnServerEvent:Connect(function(joueur, action)
+   	-- joueur : ajouté par Roblox, impossible à falsifier
+   	-- action : envoyée par le client, donc À VÉRIFIER
+   end)
+   ```
+Le premier paramètre côté serveur est **toujours le joueur qui envoie**,
+ajouté automatiquement. Tout le reste vient du client et peut être truqué
+(partie 9, règle de sécurité) : le serveur vérifie que l'action existe, que le
+temps de réponse est ouvert et que le joueur n'a pas déjà répondu (M2-K6). Le
+verrouillage des boutons côté client n'est que du confort : la vraie règle
+est sur le serveur.
+
+### Jouer une animation depuis un bouton
+Correspondance avec Unity :
+
+| Roblox | Unity | Rôle |
+|---|---|---|
+| `Animation` (objet avec un `AnimationId`) | `AnimationClip` | La ressource : les poses clés |
+| `Animator` (dans le `Humanoid`) | `Animator` | Ce qui joue les animations sur le squelette |
+| `AnimationTrack` (renvoyé par `LoadAnimation`) | Un état prêt à jouer | `:Play()`, `:Stop()`, vitesse, fondu |
+| `Priority` de la piste | Poids des *layers* | Quelle animation l'emporte quand plusieurs jouent |
+
+Pas d'*Animator Controller* : on charge des pistes et on les joue à la
+demande ; leur **priorité** décide qui l'emporte.
+
+**1. Créer l'animation** : onglet **Avatar** → **Éditeur d'animation
+(Animation Editor)**, sur un mannequin (*Rig Builder*, même onglet), du **même
+type que les avatars du jeu** (R15 par défaut). On pose les images clés, puis
+on **publie** l'animation sur Roblox (menu `…` de l'éditeur) : on obtient un
+`AnimationId` (`rbxassetid://...`). Deux réglages dans l'éditeur :
+- **Priorité `Action`** : sinon le script `Animate` du personnage (marche,
+  inactivité) écrase l'animation et elle ne se voit pas.
+- **Boucle (*Looping*)** pour les poses qui doivent durer (s'asseoir, danser)
+  jusqu'au `:Stop()`.
+
+Une animation ne peut être jouée que dans un jeu qui **appartient au même
+propriétaire** (le compte, ou le groupe si le jeu est dans un groupe), sauf
+celles de Roblox. Pour tester le code avant d'avoir ses animations : pendant
+un test, `Workspace > <ton nom> > Animate` contient les animations par défaut
+de Roblox (`dance`, `cheer`, `wave`…), utilisables partout.
+
+**1 bis. Reprendre des animations existantes** (sans les créer) :
+
+| Source | Utilisable dans notre jeu ? | Comment récupérer l'`AnimationId` |
+|---|---|---|
+| Animations par défaut du personnage (script `Animate`) | Oui, elles appartiennent à Roblox | Pendant un test : `Workspace > <ton nom> > Animate > dance > Animation1` (ou `sit`, `cheer`, `wave`, `point`, `laugh`…), propriété `AnimationId` à copier |
+| Emotes et animations de la boutique d'avatars (catégorie *Emotes*) | En principe oui, elles appartiennent à Roblox (R15) | L'identifiant affiché dans l'adresse de la page est celui de l'**article**, pas forcément celui de l'animation : à vérifier en test |
+| Animations publiées par d'autres créateurs (Toolbox) | **En général non** : une animation ne se charge que dans un jeu du même propriétaire | — |
+
+Une animation refusée ne plante pas le script : la Sortie affiche un message
+du type `Failed to load animation` et le personnage ne bouge pas. Tester
+chaque identifiant une fois, dans un test.
+
+Pour la manche 2 : `sit` pour « s'asseoir » et `dance` pour « danser »
+existent par défaut ; applaudir, sauter à cloche-pied, jumping jacks et le
+6/7 sont à chercher dans les emotes de la boutique, ou à créer.
+
+**2. Ranger les animations** : un dossier `AnimationsManche2` dans
+`ReplicatedStorage` (hors de `Shared`), avec un objet `Animation` par
+action, **nommé comme l'attribut `Action` du bouton** (`Asseoir`,
+`Danser`…), et son `AnimationId` dans les Propriétés. `ReplicatedStorage`,
+car le serveur en aura besoin aussi : la RH jouera les mêmes animations.
+
+**3. Charger puis jouer** (script client) :
+```lua
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local joueur = Players.LocalPlayer
+local animations = ReplicatedStorage:WaitForChild("AnimationsManche2")
+
+local pistes = {}         -- nom de l'action -> AnimationTrack
+local pisteEnCours = nil
+
+local function chargerAnimations(personnage)
+	local humanoid = personnage:WaitForChild("Humanoid")
+	local animator = humanoid:WaitForChild("Animator")
+	table.clear(pistes)
+	pisteEnCours = nil
+	for _, animation in animations:GetChildren() do
+		if animation:IsA("Animation") then
+			pistes[animation.Name] = animator:LoadAnimation(animation)
+		end
+	end
+end
+
+local function jouerAction(action)
+	local piste = pistes[action]
+	if piste == nil then
+		warn(`[Animations] Pas d'animation pour l'action {action}`)
+		return
+	end
+	if pisteEnCours then
+		pisteEnCours:Stop()
+	end
+	piste:Play()
+	pisteEnCours = piste
+end
+
+joueur.CharacterAdded:Connect(chargerAnimations)
+if joueur.Character then
+	chargerAnimations(joueur.Character)
+end
+```
+Puis, dans la boucle des boutons : `jouerAction(bouton:GetAttribute("Action"))`.
+- **`LoadAnimation` une fois par personnage**, `:Play()` à chaque clic. À
+  chaque apparition, le `Humanoid` est neuf : les anciennes pistes ne servent
+  plus, d'où le `CharacterAdded`.
+- `Animator:LoadAnimation` attend un **objet `Animation`**, pas un texte
+  `rbxassetid://...`. Pour partir d'un identifiant :
+  `Instance.new("Animation")`, puis lui donner son `AnimationId`.
+- `Humanoid:LoadAnimation` existe encore mais est **obsolète** : passer par
+  l'`Animator`.
+- **Retour à l'inactivité** : `pisteEnCours:Stop()` à la fin du temps de
+  réponse ; le script `Animate` reprend l'animation d'attente tout seul.
+
+**Les autres joueurs la voient-ils ?** Oui : une animation jouée par le
+client sur **son propre personnage** (via l'`Animator` du `Humanoid`) est
+répliquée automatiquement aux autres. Pas besoin de `RemoteEvent` pour le
+visuel. En revanche, le **choix** du joueur (qui compte pour les points,
+M2-K6) passe quand même par le `RemoteEvent`, et c'est le serveur qui
+décide.
+
+### Un « événement » pour demander une animation ?
+Roblox ne fournit pas d'événement « fais danser ce personnage » : on
+**crée** ses propres événements, avec deux objets selon qui parle à qui.
+
+| Objet | Entre qui | Envoyer | Recevoir | Côté Unity |
+|---|---|---|---|---|
+| `BindableEvent` | Deux scripts **du même côté** (client ↔ client, serveur ↔ serveur) | `evenement:Fire("Danser")` | `evenement.Event:Connect(fonction)` | Un `event` C# / `UnityEvent` |
+| `RemoteEvent` | Le **client et le serveur** | Client : `:FireServer("Danser")` ; serveur : `:FireClient(joueur, ...)` ou `:FireAllClients(...)` | Serveur : `.OnServerEvent` (reçoit d'abord le joueur) ; client : `.OnClientEvent` | Un RPC (Netcode) |
+
+On les crée dans Studio, dans `ReplicatedStorage` (hors de `Shared`), ou
+par code avec `Instance.new("BindableEvent")`.
+
+Pour la manche 2 :
+- **Le bouton et l'animation dans deux scripts client** : le script des
+  boutons fait `ActionChoisie:Fire(action)` (`BindableEvent`), le script des
+  animations écoute `ActionChoisie.Event` et appelle `jouerAction`. Aucun
+  des deux ne connaît l'autre. Dans un seul script, un simple appel de
+  fonction suffit.
+- **Le joueur répond** : le client joue l'animation tout de suite (réactif)
+  **et** envoie `ChoixAction:FireServer(action)` (`RemoteEvent`) pour que le
+  serveur compte le point.
+- **La RH montre l'action** : c'est un personnage non joueur, contrôlé par
+  le serveur. Le serveur charge et joue l'animation **directement** sur son
+  `Animator` ; elle est répliquée à tous les joueurs, sans événement.
+- **Faire danser le personnage d'un joueur depuis le serveur** est aussi
+  possible (`LoadAnimation` + `:Play()` sur l'`Animator` de son personnage,
+  dans un script serveur) : utile si c'est le serveur qui décide.
+
+**`humanoid:PlayEmote("dance")` ne marche pas pour nos actions** (erreur
+réelle, consignée ici) : `PlayEmote` cherche l'emote **par son nom dans la
+`HumanoidDescription`** du personnage, c'est-à-dire les emotes équipées sur
+l'avatar du joueur dans sa boutique, et **lève une erreur** si le nom n'y est
+pas. `dance`, `wave`, `cheer` ne sont pas dans cette liste : ce sont des
+animations du script `Animate`, déclenchées par la commande de chat
+`/e dance`, pas par `PlayEmote`. De plus, `PlayEmote` est **obsolète**,
+remplacée par `PlayEmoteAsync` (même principe). Pour jouer une animation
+choisie par le jeu : `LoadAnimation` + `:Play()`, avec l'`AnimationId` de la
+danse par défaut (R15 : `rbxassetid://507771019`, lu dans
+`Animate > dance > Animation1`).
+
+Avec `LoadAnimation` sur une animation par défaut, régler **la priorité** :
+les animations de Roblox ont une priorité basse et se mélangent avec
+l'animation d'attente du script `Animate`, qui tourne en même temps.
+```lua
+local piste = animator:LoadAnimation(animation)
+piste.Priority = Enum.AnimationPriority.Action   -- passe devant marche et attente
+piste:Play()
+```
+
+### Ordre de travail conseillé
+1. Construire `BoutonsActions` dans Studio, vérifier à l'émulateur d'appareil.
+2. `LocalScript` : `Activated` → `print` de l'action.
+3. Touches `1` à `6` et manette.
+4. `RemoteEvent` + script serveur qui reçoit (`print` côté serveur d'abord).
+5. Les animations : d'abord avec celles de Roblox (`Animate`), puis les
+   nôtres (Éditeur d'animation → dossier `AnimationsManche2` →
+   `LoadAnimation` → `:Play()`).
+6. Ensuite seulement : grisage, chronomètre, points.
+
+---
+
+## 14. Modèles 3D : de l'IA jusqu'au jeu
+
+Pour les objets de décor (bureaux, chaises, machine à café…). Les
+personnages des joueurs restent les avatars Roblox : pas besoin de les modéliser.
+
+### La chaîne complète
+1. **Image, puis modèle 3D** avec ComfyUI (SDXL puis Hunyuan3D) : tout est
+   dans `COMFYUI_FAQ.md`, partie 6. Résultat : un `.glb`.
+2. **Nettoyage dans Blender** : réduire le nombre de triangles, mettre à
+   l'échelle, exporter en `.fbx` ou `.obj`.
+3. **Import dans Studio** : voir ci-dessous.
+
+### Les limites de Roblox à respecter
+| Limite | Valeur |
+|---|---|
+| Triangles par maillage (`MeshPart`) | **20 000** maximum |
+| Taille d'une texture | 1024 × 1024 maximum |
+| Formats acceptés | `.fbx`, `.obj` (et glTF / `.glb` dans les versions récentes) |
+
+Un modèle sorti d'une IA en compte souvent des centaines de milliers : dans
+Blender, modificateur **Decimate** (Décimer) jusqu'à 5 000–15 000 triangles
+pour un objet de décor. Équivalent Unity : le budget de polygones d'un *prop*.
+
+**Échelle** : 1 *stud* ≈ 28 cm, un avatar fait environ 5 studs de haut.
+L'importateur propose de mettre à l'échelle ; vérifier à côté d'un personnage.
+
+### Importer dans Studio
+- **Fichier → Importer en 3D** (*File → Import 3D*), à confirmer dans Studio en
+  français. Une fenêtre d'aperçu permet de régler l'échelle et l'orientation
+  avant de valider.
+- Studio sous Flatpak ne voit que `~/last-candidate` : exporter le fichier
+  depuis Blender **dans ce dossier**.
+- Le résultat est un **`MeshPart`** : un `Part` dont la forme vient du fichier.
+  Le maillage et la texture sont envoyés sur Roblox et passent la **modération**.
+- **Collisions** : propriété `CollisionFidelity`. Mettre `Box` ou `Hull` pour
+  un décor (plus léger que `Default`), `PreciseConvexDecomposition` seulement si
+  les joueurs doivent épouser la forme. Penser à `Anchored = true`.
+
+### Sans texture, c'est souvent mieux
+Une texture générée par IA passe mal sur un petit objet. Un maillage sans
+texture + une **couleur** (`Color`) et un **matériau** Roblox (`Material` :
+`SmoothPlastic`, `Wood`…) donne un style net, cohérent avec le ton satirique
+et léger du jeu.
+
+**Plusieurs couleurs sans texture** : un `MeshPart` n'a qu'une `Color`. Pour
+une chaise (assise grise, pied noir), découper le modèle **en pièces** dans
+Blender (une pièce par couleur) et les exporter dans le même `.fbx` : Studio
+crée un `MeshPart` par pièce, rangées dans un `Model`. Chaque pièce reçoit sa
+couleur et son matériau.
+
+### Alternative intégrée à Studio
+Roblox a son propre modèle texte → 3D (*Cube 3D*, ouvert). L'**Assistant** de
+Studio peut générer un maillage à partir d'une phrase, directement dans la
+scène, sans passer par ComfyUI ni Blender. À essayer en premier pour les
+objets simples. Les fonctions exactes évoluent :
+vérifier dans l'Assistant de la version installée.
+
+### Animations et sons : passer par les outils de Roblox
+- **Animation** : une vidéo générée par IA ne sert à rien dans Roblox. Une
+  animation Roblox, c'est des poses clés sur le squelette (R15) du personnage,
+  comme un *Animation Clip* d'Unity. Outils : l'**Éditeur d'animation**
+  (*Animation Editor*) de Studio, et sa capture d'animation depuis une vidéo
+  ou la webcam. Un maillage sorti d'une IA n'a pas de squelette : il faut le
+  rigger dans Blender avant de pouvoir l'animer.
+- **Musique et effets sonores** : la **Boutique des créateurs** (*Creator
+  Store*, onglet Audio de la Boîte à outils) contient beaucoup de sons et de
+  musiques sous licence, utilisables gratuitement dans un jeu Roblox. Un son
+  généré soi-même est importé comme un autre fichier et passe la
+  **modération** avant d'être utilisable.
+- **Licence** : avant de mettre dans le jeu une image, un modèle ou un son
+  généré par IA, vérifier que la licence du modèle d'IA autorise l'usage
+  commercial (le jeu peut rapporter des Robux).
+
+---
+
 ## Annexe : questions posées
 
 | Question                                                         | Réponse      |
@@ -2076,4 +2775,29 @@ avec `+`, qui contient ce `print` par défaut. Le retrouver dans l'Explorateur
 | Ma Configuration dans Shared disparaît d'une session à l'autre   | Partie 2     |
 | `humanoid:Move` filtré à zéro mais le personnage avance quand même | Partie 7   |
 | `DevComputerMovementMode` sur le joueur, valeur `Scriptable`     | Partie 7     |
+| « ConfigManche n'est pas un ModuleScript »                       | Partie 2     |
+| Utiliser ConfigManche aussi depuis un script serveur ?           | Partie 11    |
 | Dans Studio, tout est trop grand : comment réduire ?             | Partie 8, `ROBLOX_LINUX.md` |
+| Interface et boutons d'action de la manche 2 : comment faire ?   | Partie 13    |
+| Faire jouer une animation au personnage par bouton               | Partie 13    |
+| Module accessible serveur et client : où le ranger, comment l'importer ? | Partie 11 |
+| Une variable « globale » dans un module, lue par d'autres scripts ? | Partie 11 |
+| Faire un modèle 3D (IA) et l'importer dans Studio               | Partie 14    |
+| Animer un personnage et ajouter musique / sons générés par IA ? | Partie 14    |
+| Plusieurs couleurs sur un modèle 3D importé (sans texture)      | Partie 14    |
+| Mon bouton placé dans le UIListLayout n'est plus visible        | Partie 13    |
+| Ancrer la barre d'interface comme dans Unity ?                   | Partie 13    |
+| Quelles valeurs pour MinSize et MaxSize (UISizeConstraint) ?     | Partie 13    |
+| Les boutons sont centrés mais pas la barre                       | Partie 13    |
+| N'activer la barre qu'en manche 2 ; une ScreenGui, une Frame par manche | Partie 13 |
+| Ranger les ScreenGui dans ServerStorage, puis dans StarterGui ?  | Partie 13    |
+| Nommer la ScreenGui comme la manche pour la charger              | Partie 13    |
+| GetChildren sur PlayerGui pour cacher les autres interfaces ?    | Partie 13    |
+| Plusieurs GUI invisibles par défaut, activer celle de la manche ? | Partie 13    |
+| PlayerGui, c'est un objet présent par défaut ?                   | Partie 13    |
+| Comment attacher du code à un bouton ?                           | Partie 13    |
+| Au clic, faire jouer au personnage l'animation du bouton         | Partie 13    |
+| Reprendre des animations existantes plutôt que les créer ?       | Partie 13    |
+| Un event pour demander l'animation (danse) d'un personnage ?     | Partie 13    |
+| Exemple : récupérer le Humanoid et faire PlayEmote("dance")     | Partie 13    |
+| PlayEmote("dance") ne marche pas : pourquoi ?                    | Partie 13    |

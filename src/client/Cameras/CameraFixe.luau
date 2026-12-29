@@ -1,9 +1,3 @@
--- Caméra fixe : recopie la position d'un repère placé dans la scène (manche 2 ; plus tard manche 4).
--- Paramètre (attribut de ReglagesCamera dans la scène de la manche) :
---   ChampDeVision (degrés).
--- Position : une Part invisible et ancrée, fournie par la manche (definirRepere).
-
--- Valeurs utilisées quand la manche ne fournit pas l'attribut
 local DEFAUTS = {
 	ChampDeVision = 50,
 }
@@ -15,7 +9,9 @@ local repere = nil
 
 local CameraFixe = {}
 
--- Remplace les paramètres : valeurs par défaut, puis attributs du bon type
+-- Remplace les paramètres de la caméra fixe.
+-- attributs : table d'attributs ; seules les valeurs du même type que les défauts sont reprises.
+-- Repart toujours des valeurs par défaut avant d'appliquer les attributs fournis.
 function CameraFixe.configurer(attributs)
 	parametres = table.clone(DEFAUTS)
 	for nom, valeur in attributs do
@@ -25,16 +21,19 @@ function CameraFixe.configurer(attributs)
 	end
 end
 
+-- Définit le repère dont la caméra recopie la position.
+-- nouveauRepere : la Part placée dans la scène par la manche.
 function CameraFixe.definirRepere(nouveauRepere)
 	repere = nouveauRepere
 end
 
+-- Rien à remettre à zéro : la position vient du repère.
 function CameraFixe.demarrer()
-	-- Rien à remettre à zéro : la position vient du repère
 end
 
+-- Recopie la position du repère dans la caméra principale.
+-- N'agit pas si le repère est absent ou a été supprimé de la scène.
 function CameraFixe.mettreAJour(_dt)
-	-- Repère pas encore chargé, ou supprimé : on attend
 	if repere == nil or repere.Parent == nil then
 		return
 	end

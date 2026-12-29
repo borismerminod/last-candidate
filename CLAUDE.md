@@ -24,6 +24,10 @@ Jeu Roblox : battle royale satirique sur le recrutement (16 joueurs, 4 manches
   partie, corriger ce qui devient faux, ajouter une ligne dans l'annexe
   « questions posées ».
 - `ROBLOX_LINUX.md` : Studio sous Linux (Vinegar en Flatpak), dépannage.
+- `COMFYUI_FAQ.md` : ComfyUI (images, 3D, sons par IA, en local sur une AMD
+  RX 6600 de 8 Go). Même règle que la FAQ Roblox : chaque réponse à une
+  question ComfyUI y est consignée, rangée par thème, avec une ligne dans
+  l'annexe. Ce qui touche l'import dans Roblox reste dans `ROBLOX_FAQ.md`.
 - `3C.md` : formalisation des 3C (Caméra, Contrôles, Character) de **toutes
   les manches**, dans un seul document, complété au fur et à mesure. Structure
   tirée de `GDD_Model.odt` (modèle à ne pas modifier). Décisions numérotées
