@@ -14,7 +14,9 @@ Jeu Roblox : battle royale satirique sur le recrutement (16 joueurs, 4 manches
 | `src/client/`          | Scripts joueur → `StarterPlayer > StarterPlayerScripts > Client`     |
 | `src/shared/`          | Modules partagés → `ReplicatedStorage > Shared`                      |
 | `default.project.json` | Plan de synchro Rojo                                                 |
-| `rokit.toml`           | Version de Rojo (7.7.1, installé avec Rokit)                         |
+| `rokit.toml`           | Outils installés avec Rokit : Rojo 7.7.1, selene, luau-lsp           |
+| `selene.toml`          | Configuration du linter selene (`std = "roblox"`)                    |
+| `outils/verifier.py`   | Vérifie `src/` avec selene + luau-lsp (`python3 outils/verifier.py`) |
 
 ### Documents (`document/`)
 - `GAME_CONCEPT.md` : concept de référence. À lire avant de concevoir ou coder
@@ -24,9 +26,14 @@ Jeu Roblox : battle royale satirique sur le recrutement (16 joueurs, 4 manches
   partie, corriger ce qui devient faux, ajouter une ligne dans l'annexe
   « questions posées ».
 - `ROBLOX_LINUX.md` : Studio sous Linux (Vinegar en Flatpak), dépannage.
-- `3C_MANCHE1.md` : 3C de la manche 1 (Caméra, Contrôles, Character),
-  complété au fur et à mesure. Structure tirée de `GDD_Model.odt` (modèle à
-  ne pas modifier). Consigner chaque décision dans son journal.
+- `COMFYUI_FAQ.md` : ComfyUI (images, 3D, sons par IA, en local sur une AMD
+  RX 6600 de 8 Go). Même règle que la FAQ Roblox : chaque réponse à une
+  question ComfyUI y est consignée, rangée par thème, avec une ligne dans
+  l'annexe. Ce qui touche l'import dans Roblox reste dans `ROBLOX_FAQ.md`.
+- `3C.md` : formalisation des 3C (Caméra, Contrôles, Character) de **toutes
+  les manches**, dans un seul document, complété au fur et à mesure. Structure
+  tirée de `GDD_Model.odt` (modèle à ne pas modifier). Décisions numérotées
+  `M<manche>-<C|K|P><n°>`, consignées dans le journal en fin de document.
 
 Tout nouveau document `.md` va dans `document/`, pas à la racine (sauf ce
 `CLAUDE.md` et le `README.md`).
@@ -51,8 +58,8 @@ Tout nouveau document `.md` va dans `document/`, pas à la racine (sauf ce
 
 - `main` = version stable. Un chantier = une branche `feature/<sujet>`,
   fusionnée dans `main` une fois testée.
-- Branche en cours : `feature/manche1-3c` (3C : Character, Camera, Controls de
-  la manche 1).
+- Branche en cours : `feature/3C` (formalisation des 3C de toutes les
+  manches, dans `document/3C.md`).
 - Messages de commit en français.
 
 ## À faire

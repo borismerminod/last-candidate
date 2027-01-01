@@ -42,7 +42,7 @@ Manche 2 – L'entretien RH        (reproduction d'actions)    → élimination 
 Manche 3 – Le test technique     (parcours d'obstacles)      → élimination des derniers
    │
    ▼
-Manche 4 – L'entretien avec le boss (auto-tamponneuses)      → dernier debout
+Manche 4 – L'entretien avec le boss (sumo au dash)           → dernier debout
    │
    ▼
 1 gagnant : il décroche le poste !
@@ -89,20 +89,20 @@ Manche 4 – L'entretien avec le boss (auto-tamponneuses)      → dernier debou
 **Mécanique principale :** mémoire / réflexes (type « Jacques a dit »).
 
 **Déroulement**
-1. Un personnage représentant les RH réalise une succession de petites actions.
-2. Les candidats doivent reproduire chaque action dans le temps imparti.
+1. Un personnage représentant les RH, sur une estrade, réalise une action.
+2. Les candidats doivent la reproduire dans le temps imparti, en cliquant sur le **bouton d'action** correspondant (6 au choix) : leur personnage joue alors l'animation.
 3. Chaque action correctement reproduite rapporte **1 point**.
 4. À la fin de l'épreuve, les joueurs ayant le moins de points sont éliminés.
 
-**Actions possibles**
-- Sauter
+**Actions possibles** (6, liste arrêtée le 2026-12-12, voir `3C.md`)
 - S'asseoir
 - Danser
-- Saluer
-- Courir
-- Tomber
-- Tourner sur soi-même
-- S'allonger
+- Sauter à cloche-pied
+- Applaudir
+- Faire des jumping jacks
+- Faire un 6/7
+
+Position neutre : debout, en idle.
 
 **Courbe de difficulté** — le temps de réaction diminue au fil de l'épreuve :
 
@@ -143,14 +143,13 @@ Manche 4 – L'entretien avec le boss (auto-tamponneuses)      → dernier debou
 
 **Thème :** l'entretien final, où tous les coups sont permis.
 **Objectif :** être le dernier candidat encore en jeu.
-**Mécanique principale :** sumo / arène en auto-tamponneuses.
+**Mécanique principale :** sumo / arène : les candidats se poussent à coups de dash.
 
 **Déroulement**
-1. Les candidats restants sont transformés en **auto-tamponneuses**.
-2. Ils sont placés sur une **plateforme circulaire suspendue au-dessus d'un bassin de lave**.
-3. Ils peuvent se déplacer, accélérer et percuter leurs adversaires pour les éjecter.
-4. Tout joueur qui tombe dans la lave est éliminé.
-5. Le dernier candidat encore sur la plateforme remporte la partie.
+1. Les candidats restants sont placés sur une **plateforme circulaire suspendue au-dessus d'un bassin de lave**.
+2. Ils se déplacent à pied et peuvent déclencher un **dash** (avec temps de recharge) pour percuter leurs adversaires et les éjecter ; un dash raté peut emporter son auteur dans le vide (voir `3C.md`).
+3. Tout joueur qui tombe dans la lave est éliminé.
+4. Le dernier candidat encore sur la plateforme remporte la partie.
 
 ---
 
@@ -181,6 +180,6 @@ Il doit survivre aux trois premières étapes du recrutement, puis remporter l'a
 - **Détection des actions** en manche 2 (comment le serveur valide qu'une action a été correctement reproduite).
 - **Mesure de la progression** en manche 3 (checkpoints, distance, etc.) et montant du bonus d'arrivée.
 - **Gestion des égalités** au moment des éliminations.
-- **Contrôles des auto-tamponneuses** en manche 4 (accélération, boost, cooldown) et éventuel rétrécissement de la plateforme pour éviter les parties trop longues.
+- **Réglages du dash** en manche 4 (vitesse, durée, temps de recharge, force de poussée) et éventuel rétrécissement de la plateforme pour éviter les parties trop longues.
 - **Expérience des joueurs éliminés** : mode spectateur, retour au lobby, etc.
 - **Lobby / matchmaking** : que se passe-t-il s'il y a moins de 16 joueurs ?

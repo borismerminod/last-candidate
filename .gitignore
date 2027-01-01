@@ -9,3 +9,9 @@ sourcemap.json
 .DS_Store
 *.swp
 .vscode/
+
+# Définitions des types Roblox pour luau-lsp (téléchargées)
+globalTypes.d.luau
+
+# Document de conception du modèle (binaire, hors versionnement)
+document/GDD_Model.odt

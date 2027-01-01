@@ -1,0 +1,190 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "lmstudio/ornith-1.5-9b",
+  "instructions": [
+    ".agent/AGENT.md"
+  ],
+  "compaction": {
+    "auto": true
+  },
+  "mcp": {
+    "servers": {
+      "rbx": {
+        "type": "local",
+        "command": [
+          "python3",
+          "-I",
+          "/home/mateus/roblox/rbx-api/mcp_server.py"
+        ],
+        "protocol": "legacy"
+      }
+    }
+  },
+  "providers": {
+    "lmstudio": {
+      "name": "LM Studio (local)",
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:1234/v1"
+      },
+      "models": {
+        "ornith-1.5-9b": {
+          "name": "Ornith 1.5 9B Q4_K_M (LM Studio)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "body": {
+            "thinking_budget_tokens": 2000
+          },
+          "variants": [
+            {
+              "id": "rapide",
+              "body": {
+                "thinking_budget_tokens": 1
+              }
+            },
+            {
+              "id": "moyen",
+              "body": {
+                "thinking_budget_tokens": 2000
+              }
+            },
+            {
+              "id": "reflechi",
+              "body": {
+                "thinking_budget_tokens": 8000
+              }
+            }
+          ],
+          "limit": {
+            "context": 64000,
+            "output": 8192
+          }
+        },
+        "ornith-1.5-35b-a3b": {
+          "name": "Ornith 1.5 35B A3B Q4_K_M (LM Studio)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "body": {
+            "thinking_budget_tokens": 2000
+          },
+          "variants": [
+            {
+              "id": "rapide",
+              "body": {
+                "thinking_budget_tokens": 1
+              }
+            },
+            {
+              "id": "moyen",
+              "body": {
+                "thinking_budget_tokens": 2000
+              }
+            },
+            {
+              "id": "reflechi",
+              "body": {
+                "thinking_budget_tokens": 8000
+              }
+            }
+          ],
+          "limit": {
+            "context": 32000,
+            "output": 8192
+          }
+        },
+        "nanbeige4.3-3b": {
+          "name": "Nanbeige 4.3 3B Q4_K_M (LM Studio)",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "body": {
+            "thinking_budget_tokens": 1000
+          },
+          "variants": [
+            {
+              "id": "rapide",
+              "body": {
+                "reasoning_effort": "none"
+              }
+            },
+            {
+              "id": "moyen",
+              "body": {
+                "thinking_budget_tokens": 1000
+              }
+            },
+            {
+              "id": "reflechi",
+              "body": {
+                "thinking_budget_tokens": 2000
+              }
+            }
+          ],
+          "limit": {
+            "context": 32000,
+            "output": 8192
+          }
+        }
+      }
+    }
+  },
+  "provider": {
+    "llamacpp": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "llama.cpp (local)",
+      "options": {
+        "baseURL": "http://127.0.0.1:8080/v1"
+      },
+      "models": {
+        "gemma-4-26B-A4B-it-QAT-Q4_0": {
+          "name": "Gemma 4 26B A4B QAT Q4_0 (local)",
+          "limit": {
+            "context": 64000,
+            "output": 4096
+          }
+        },
+        "gemma-4-12B-it-QAT-Q4_0": {
+          "name": "Gemma 4 12B QAT Q4_0 (local)",
+          "limit": {
+            "context": 64000,
+            "output": 4096
+          }
+        },
+        "gemma-4-E2B-it-Q4_K_M": {
+          "name": "Gemma 4 E2B QAT Q4_K_M (local)",
+          "limit": {
+            "context": 64000,
+            "output": 4096
+          }
+        },
+        "gemma-4-E4B-it-Q4_K_M": {
+          "name": "Gemma 4 E4B QAT Q4_K_M (local)",
+          "limit": {
+            "context": 64000,
+            "output": 4096
+          }
+        }
+      }
+    }
+  }
+}

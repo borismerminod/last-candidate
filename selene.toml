@@ -1,0 +1,42 @@
+# Configuration de selene (linter Luau), voir document/ROBLOX_FAQ.md, partie 16.
+# Lancer : selene src (ou python3 outils/verifier.py, qui lance aussi luau-lsp)
+# Documentation : https://kampfkarren.github.io/selene/
+# Une règle : https://kampfkarren.github.io/selene/lints/<nom>.html
+# Niveaux : "allow" (éteinte), "warn" (avertissement), "deny" (erreur)
+std = "roblox"
+
+[lints]
+# Erreurs : presque toujours un vrai bug
+constant_table_comparison = "deny"        # x == {} est toujours faux
+divide_by_zero = "deny"
+duplicate_keys = "deny"                   # même clé deux fois dans une table
+if_same_then_else = "deny"                # deux branches d'un if identiques
+ifs_same_cond = "deny"                    # même condition dans un if et un elseif
+incorrect_standard_library_use = "deny"   # mauvais arguments à une fonction standard
+mismatched_arg_count = "deny"             # trop d'arguments passés à une fonction
+roblox_incorrect_color3_new_bounds = "deny" # Color3.new prend 0 à 1 (fromRGB pour 0-255)
+roblox_incorrect_roact_usage = "deny"
+suspicious_reverse_loop = "deny"          # for i = #t, 1 sans pas négatif
+type_check_inside_call = "deny"           # typeof(x == "y") au lieu de typeof(x) == "y"
+unbalanced_assignments = "deny"           # a, b = 1
+undefined_variable = "deny"
+
+# Avertissements : à examiner, parfois voulu
+deprecated = "warn"                       # fonction obsolète
+empty_if = "warn"
+empty_loop = "warn"
+global_usage = "warn"                     # _G et shared
+high_cyclomatic_complexity = "warn"       # fonction trop compliquée (éteinte par défaut)
+manual_table_clone = "warn"               # copie à la main au lieu de table.clone
+mixed_table = "warn"                      # table à la fois liste et dictionnaire
+multiple_statements = "warn"              # plusieurs instructions sur une ligne
+parenthese_conditions = "warn"            # if (x) then : parenthèses inutiles
+restricted_module_paths = "warn"          # chemins interdits : aucun défini pour l'instant
+roblox_manual_fromscale_or_fromoffset = "warn" # UDim2.new simplifiable en fromScale / fromOffset
+roblox_suspicious_udim2_new = "warn"      # UDim2.new avec moins de 4 nombres
+shadowing = "warn"                        # variable qui en masque une autre
+unscoped_variables = "warn"               # variable sans local (globale)
+unused_variable = "warn"
+
+[config]
+high_cyclomatic_complexity = { maximum_complexity = 40 }   # valeur par défaut de selene

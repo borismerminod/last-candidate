@@ -1,4 +1,4 @@
-<title>Last Candidate Manche 3</title>
+<title>Last Candidate  3</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lilita+One&display=swap">
@@ -265,7 +265,7 @@
   <header>
     <div>
       <div class="eyebrow">The Last Candidate · maquette 2D</div>
-      <h1>Manche 3 · Le test technique</h1>
+      <h1> 3 · Le test technique</h1>
     </div>
     <div class="clock">
       <div class="eyebrow">Temps restant</div>
@@ -304,7 +304,7 @@
     <div class="meta">
       <span>Durée max : 90 s</span><span>Aucune ligne de code</span><span>Debug à la main</span>
     </div>
-    <p>Le premier candidat qui met son projet en production remporte la manche. Tomber dans un trou te ramène au dernier checkpoint.</p>
+    <p>Le premier candidat qui met son projet en production remporte la . Tomber dans un trou te ramène au dernier checkpoint.</p>
     <div class="rules">
       <b>Ce qui t'attend</b>
       <div class="legend">
@@ -324,7 +324,7 @@
     <h2 id="resTitle"></h2>
     <p id="resText"></p>
     <ol class="ranking" id="ranking"></ol>
-    <button class="go" id="againBtn" type="button">Rejouer la manche</button>
+    <button class="go" id="againBtn" type="button">Rejouer la </button>
   </div>
 </div>
 
@@ -341,7 +341,7 @@
 (() => {
   // ---------- Réglages ----------
   const CONFIG = {
-    timeLimit: 90,      // durée maximale de la manche (s)
+    timeLimit: 90,      // durée maximale de la  (s)
     countdown: 3,
     respawnDelay: 1.0,  // délai avant réapparition au checkpoint (s)
     crumbleDelay: 0.5,  // temps avant qu'une plateforme legacy s'effondre (s)
@@ -813,16 +813,16 @@
 
     let title, text;
     if (youWin) {
-      title = "Tu remportes la manche !";
+      title = "Tu remportes la  !";
       text = `Ton projet est passé en production en ${player.finishT.toFixed(1).replace(".", ",")} s, du premier coup. Personne au service technique n'y croit. Prochaine étape : l'entretien avec le boss.`;
     } else if (!winner.finished) {
-      title = `${winner.name} remporte la manche`;
+      title = `${winner.name} remporte la `;
       text = "Personne n'a atteint la production à temps. Le candidat le plus avancé l'emporte. Comme dans la vraie vie.";
     } else if (player.finished) {
-      title = `${winner.name} remporte la manche`;
+      title = `${winner.name} remporte la `;
       text = `Tu termines ${placeLabel(player.place)}. Ton code fonctionne, mais « sur ta machine ».`;
     } else {
-      title = `${winner.name} remporte la manche`;
+      title = `${winner.name} remporte la `;
       text = `Tu n'as pas atteint la mise en production. Progression : ${Math.floor(pct(player.maxX))} %.`;
     }
     $("resTitle").textContent = title;
@@ -1054,7 +1054,7 @@
     ctx.textBaseline = "middle";
     ctx.fillText("MISE EN PROD", x, top - 169);
 
-    // porte du boss (manche 4)
+    // porte du boss ( 4)
     const dx = 6150 - camX;
     ctx.fillStyle = "#7a5a3a";
     ctx.fillRect(dx - 34, top - 110, 68, 110);
