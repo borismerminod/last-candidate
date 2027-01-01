@@ -1824,6 +1824,659 @@ local cameras: { Camera } = {
 - Pour partager un type entre fichiers : `export type` dans un module, puis
   `local Types = require(...)` et `Types.Camera`.
 
+### Typer les variables
+Oui : Luau a des **types facultatifs**, ajoutés après un `:`. Comme en
+TypeScript, ils servent à **l'éditeur** (soulignements, autocomplétion,
+fenêtre **Analyse de script**) et n'ont **aucun effet à l'exécution** : un
+code mal typé tourne quand même. Côté Unity, c'est le contraire : en C#, les
+types sont obligatoires et vérifiés à la compilation.
+
+```lua
+--!strict
+
+local vitesse: number = 16
+local nomManche: string = "Manche2"
+local actif: boolean = false
+local repere: Part? = nil                 -- `?` : Part ou nil
+
+local actions: { string } = { "Asseoir", "Danser" }      -- liste
+local points: { [string]: number } = {}                  -- dictionnaire nom -> nombre
+local reglage: { Angle: number, Distance: number } = { Angle = 60, Distance = 55 }
+
+type TypeCamera = "Fixe" | "Mobile"       -- seulement ces deux textes
+local typeCamera: TypeCamera = "Fixe"
+
+local function lireAutorisation(reglages: Instance, nom: string): boolean
+	return reglages:GetAttribute(nom) ~= false
+end
+
+-- WaitForChild renvoie un Instance quelconque : `::` précise ce qu'on attend
+local humanoid = personnage:WaitForChild("Humanoid") :: Humanoid
+```
+
+| Écriture | Sens | Côté C# |
+|---|---|---|
+| `number`, `string`, `boolean` | Types de base (un seul type de nombre) | `float` / `int`, `string`, `bool` |
+| `Part`, `Humanoid`, `Player`, `Vector3`, `CFrame` | Les classes et types de Roblox | `Transform`, `Rigidbody`… |
+| `T?` | `T` ou `nil` | `T?` (nullable) |
+| `{ T }` | Liste de `T` | `List<T>` |
+| `{ [K]: V }` | Dictionnaire | `Dictionary<K, V>` |
+| `A \| B` | L'un ou l'autre | — |
+| `(a: number) -> string` | Type d'une fonction | `Func<float, string>` |
+| `valeur :: T` | « Fais-moi confiance, c'est un `T` » | `(T)valeur` |
+| `any` | N'importe quoi, plus de vérification | `object` / `dynamic` |
+| `type Nom = ...` | Donner un nom à un type | `using Nom = ...` |
+
+**`:` (annotation) et `type` (alias) : deux choses différentes**
+- **`local x: T = ...`** : le `:` **annote** la variable, il dit « `x` est un
+  `T` ». Rien n'est créé.
+- **`type Nom = ...`** : **crée un nom** pour un type (un alias), qu'on peut
+  ensuite utiliser dans les annotations. Côté C# : `using Nom = ...`.
+
+Dans `local Players: Players = game:GetService("Players")`, il n'y a **pas**
+d'instruction `type` : le `Players` après le `:` est un **type fourni par
+Roblox** (chaque classe du moteur, `Players`, `Part`, `Humanoid`, est aussi un
+type), le `Players` à gauche est le nom de la variable.
+
+Les noms de **types** et les noms de **variables** vivent dans **deux espaces
+séparés** : un même mot peut désigner les deux sans conflit. D'où
+`type CameraFixe = CameraFixe.CameraFixe` : à gauche, le nouveau **type**
+`CameraFixe` ; à droite, le type `CameraFixe` **exporté par le module**, lui-même
+rangé dans la **variable** `CameraFixe` (le résultat du `require`).
+
+**Le mode de vérification**, en première ligne du fichier :
+- `--!nonstrict` (par défaut) : ne signale que les erreurs évidentes ;
+- `--!strict` : vérifie tout, déduit les types non écrits ; conseillé
+  une fois à l'aise ;
+- `--!nocheck` : aucune vérification.
+
+Les types non écrits sont **déduits** : `local vitesse = 16` est déjà un
+`number`. On écrit surtout les types des **paramètres de fonctions** et des
+variables qui commencent à `nil`.
+
+**Où voir les erreurs** : soulignées dans l'éditeur de scripts de Studio,
+et listées dans **Affichage → Analyse de script (Script Analysis)**, y compris
+pour les scripts synchronisés par Rojo. Dans un éditeur externe : extension
+*Luau Language Server* (avec un `sourcemap.json`, généré par
+`rojo sourcemap`).
+
+À ne pas confondre : à l'exécution, `typeof(valeur)` donne le type réel
+(`"number"`, `"Instance"`, `"Vector3"`…) et `objet:IsA("Part")` la classe d'un
+objet Roblox.
+
+### Le type d'une « classe » faite dans un module
+Luau n'a pas de mot-clé `class` : une « classe » est une **table**, et son
+type est **déduit de sa forme** (ses champs et leurs types), sans nom. C'est
+un typage *structurel* : deux tables de même forme ont le même type. Côté
+C#, c'est l'inverse (typage par nom : une classe = un type).
+
+**Module « singleton »** (une seule table, comme `CameraFixe`) : le type est
+déduit tout seul. Pour l'utiliser ailleurs, `typeof` (version « types ») :
+```lua
+local CameraFixe = require(script.Parent.Cameras.CameraFixe)
+type TypeCameraFixe = typeof(CameraFixe)   -- { configurer: (...) -> (), demarrer: () -> (), ... }
+```
+
+**Classe à plusieurs exemplaires** (`new`, métatable, `self`) : on **nomme**
+le type d'un exemplaire avec `export type`, pour l'utiliser dans les
+signatures et dans les autres fichiers :
+```lua
+--!strict
+local Compteur = {}
+Compteur.__index = Compteur
+
+-- Le type d'un exemplaire : ses champs + les méthodes de Compteur
+export type Compteur = typeof(setmetatable({} :: { valeur: number }, Compteur))
+
+function Compteur.new(depart: number): Compteur
+	return setmetatable({ valeur = depart }, Compteur)
+end
+
+function Compteur.incrementer(self: Compteur)
+	self.valeur += 1
+end
+
+return Compteur
+```
+```lua
+-- Dans un autre fichier
+local Compteur = require(script.Parent.Compteur)
+
+local score: Compteur.Compteur = Compteur.new(0)   -- le type exporté s'écrit Module.NomDuType
+score:incrementer()
+```
+Vérifié avec luau-lsp en `--!strict` : `score.valeur = "texte"` et
+`score.valeu` (faute de frappe) sont signalés.
+
+- `setmetatable(exemplaire, Compteur)` + `__index` : quand un champ manque
+  dans l'exemplaire (`score:incrementer`), Luau le cherche dans `Compteur`.
+  C'est ce qui fait de `Compteur` la « classe » (côté C# : les méthodes
+  d'une classe, partagées par toutes les instances).
+- `export type` : visible par les fichiers qui font `require` ; un simple
+  `type` reste privé au module.
+- À l'exécution, `typeof(score)` renvoie juste `"table"` : le nom
+  `Compteur` n'existe que pour l'éditeur.
+
+### De l'héritage en Luau ?
+**Pas de mot-clé** (`class Chien : Animal` n'existe pas), mais on l'obtient
+avec les métatables : la classe enfant a pour métatable la classe parent.
+Quand un champ manque, Luau remonte la chaîne : exemplaire → classe enfant →
+classe parent.
+```lua
+local Camera = {}
+Camera.__index = Camera
+
+function Camera.new(champDeVision)
+	local self = setmetatable({}, Camera)
+	self.champDeVision = champDeVision
+	return self
+end
+
+function Camera.decrire(self)
+	return `Caméra, champ de vision {self.champDeVision}°`
+end
+
+-- CameraMobile hérite de Camera
+local CameraMobile = setmetatable({}, Camera)
+CameraMobile.__index = CameraMobile
+
+function CameraMobile.new(champDeVision, distance)
+	local self = Camera.new(champDeVision)      -- constructeur parent (base(...) en C#)
+	self.distance = distance
+	return setmetatable(self, CameraMobile)     -- l'exemplaire devient une CameraMobile
+end
+
+function CameraMobile.decrire(self)             -- redéfinition (override)
+	return Camera.decrire(self) .. `, distance {self.distance}`   -- base.Decrire()
+end
+
+print(CameraMobile.new(50, 55):decrire())
+-- Caméra, champ de vision 50°, distance 55
+```
+
+| C# | Luau |
+|---|---|
+| `class CameraMobile : Camera` | `setmetatable(CameraMobile, Camera)` (ici `setmetatable({}, Camera)`) |
+| `: base(champDeVision)` | `Camera.new(champDeVision)` puis `setmetatable(self, CameraMobile)` |
+| `override` | Redéfinir la fonction dans la classe enfant |
+| `base.Decrire()` | `Camera.decrire(self)` (appel explicite, avec `self`) |
+| `virtual` / `abstract` | Rien : toute fonction peut être redéfinie, rien n'oblige à le faire |
+
+**Les classes Roblox, elles, ont un vrai héritage** (défini par le moteur) :
+`Part` → `BasePart` → `PVInstance` → `Instance`. C'est pour ça que
+`part:IsA("BasePart")` est vrai et que les fiches de `rbx_lookup` affichent
+« défini sur X, hérité ».
+
+**Conseil** : dans Roblox on s'en sert peu. On préfère des modules qui
+exposent **les mêmes fonctions** (une interface, comme `CameraFixe` et
+`CameraMobile`, typée par `Types.Camera`) ou la **composition** (un objet qui
+en contient un autre). L'héritage en chaîne se type mal avec le nouveau
+solveur de types et rend le code plus dur à suivre. Côté Unity, c'est le même
+conseil : des composants plutôt qu'une grande hiérarchie de classes.
+
+### Typer un module singleton (récapitulatif)
+Choix retenu pour le projet : **rester en modules singletons**. Pour typer un
+module et les variables qui le reçoivent :
+
+**1. Typer les fonctions du module** (paramètres et retours) : c'est ce qui
+donne au module un type précis.
+```lua
+--!strict
+-- src/shared/ConfigManche.luau
+function ConfigManche.getConfiguration(): Instance
+	...
+end
+
+function ConfigManche.getManche(): (Instance?, string?)
+	...
+end
+```
+
+**2a. Si l'utilisateur fait le `require`** : rien d'autre à écrire, le type
+vient avec. Pour le nommer : `typeof(ConfigManche)`.
+```lua
+local ConfigManche = require(ReplicatedStorage.Shared.ConfigManche)
+local config: typeof(ConfigManche) = ConfigManche
+```
+
+**2b. Si le module est reçu par injection** (pas de `require`) : décrire son
+**interface** dans `src/shared/Types.luau`…
+```lua
+--!strict
+export type ConfigManche = {
+	getConfiguration: () -> Instance,
+	getManche: () -> (Instance?, string?),
+	chargerConfiguration: (nomConfig: string) -> ({ [string]: any }?, any),
+}
+return {}
+```
+… **vérifier dans le module** qu'il respecte bien cette interface, avec une
+variable typée à la fin :
+```lua
+local moduleType: Types.ConfigManche = ConfigManche   -- erreur si une fonction manque ou diffère
+return moduleType
+```
+… puis typer le paramètre qui le reçoit :
+```lua
+function ReglagesPersonnage.demarrer(dependances: { ConfigManche: Types.ConfigManche })
+	local manche = dependances.ConfigManche.getManche()
+	print(manche.Name)   -- signalé : manche peut valoir nil
+end
+```
+Testé avec luau-lsp en `--!strict` : une fonction manquante dans le module,
+une faute de frappe (`getConfigurations`), un mauvais argument (`42` au lieu
+d'un texte) et l'oubli du cas `nil` sont tous signalés.
+
+**Variante : le type défini dans le module lui-même**, sans fichier `Types`.
+Les signatures sont déjà écrites sur les fonctions : `typeof` en fait un type,
+sans rien recopier.
+```lua
+--!strict
+-- src/shared/ConfigManche.luau
+local ConfigManche = {}
+
+function ConfigManche.getConfiguration(): Instance ... end
+function ConfigManche.getManche(): (Instance?, string?) ... end
+
+export type ConfigManche = typeof(ConfigManche)   -- à la fin, après toutes les fonctions
+
+return ConfigManche
+```
+```lua
+-- Le module qui le reçoit par injection
+local ConfigManche = require(ReplicatedStorage.Shared.ConfigManche)
+type ConfigManche = ConfigManche.ConfigManche
+
+function ReglagesPersonnage.demarrer(dependances: { ConfigManche: ConfigManche })
+	...
+end
+```
+Testé avec luau-lsp : mêmes erreurs signalées qu'avec `Types.luau`.
+
+| | Type dans le module (`typeof`) | Interface dans `Types.luau` |
+|---|---|---|
+| Écrit | Une seule fois (les signatures des fonctions) | Deux fois (fonctions + interface), vérifiées par la variable typée |
+| Pour s'en servir | `require` du module, même juste pour le type | `require` de `Types`, qui ne charge rien |
+| Risque | `require` croisés si deux modules se typent l'un l'autre | Aucun |
+
+**Exemple dans le projet** : `src/client/Cameras/CameraFixe.luau` et
+`CameraMobile.luau` (en `--!strict`, signatures typées,
+`export type CameraFixe = typeof(CameraFixe)` à la fin), utilisés dans
+`src/client/GestionnaireJeu.client.luau` :
+```lua
+type CameraFixe = CameraFixe.CameraFixe
+type CameraMobile = CameraMobile.CameraMobile
+
+local cameraChoisie: CameraFixe | CameraMobile   -- l'une ou l'autre
+...
+cameraChoisie.configurer(reglages)               -- accepté : les deux ont configurer
+```
+- La ligne `type CameraFixe = CameraFixe.CameraFixe` n'est qu'un
+  **raccourci** : le type est déclaré **dans le module** (`export type`), et
+  on peut s'en servir directement sans alias :
+  `local cameraChoisie: CameraFixe.CameraFixe | CameraMobile.CameraMobile`.
+  Il n'existe pas de type « global » visible partout sans `require` : un
+  type n'est connu que du fichier qui le déclare et de ceux qui chargent ce
+  fichier.
+- **`local CameraFixeVar: CameraFixe = require(...)` en une ligne ?** Pas
+  tel quel : le type `CameraFixe` n'est connu qu'**après** le `require`
+  (c'est le module qui le déclare), donc il ne peut pas servir à annoter la
+  variable qui reçoit ce `require`. Deux solutions :
+  1. **Ne pas annoter** : `local CameraFixe = require(...)` a **déjà** le bon
+     type, déduit du module (visible en survolant la variable dans
+     l'éditeur).
+  2. **Décrire l'interface dans `Types.luau`** (déjà chargé) et annoter avec :
+     ```lua
+     -- src/shared/Types.luau
+     export type Camera = {
+     	configurer: (attributs: { [string]: any }) -> (),
+     	demarrer: () -> (),
+     	mettreAJour: (dt: number) -> (),
+     }
+     export type CameraFixe = Camera & {                 -- Camera, plus definirRepere
+     	definirRepere: (nouveauRepere: BasePart) -> (),
+     }
+     ```
+     ```lua
+     local Types = require(ReplicatedStorage.Shared.Types)
+     local CameraFixe: Types.CameraFixe = require(script.Parent.Cameras.CameraFixe)
+     ```
+     Testé avec luau-lsp : si le module oublie une fonction de l'interface,
+     la ligne du `require` est signalée. L'annotation **vérifie** donc que le
+     module respecte l'interface (côté C# : `ICamera camera = new
+     CameraFixe()`). `A & B` (intersection) : les champs de `A` **et** ceux de
+     `B`.
+- **`A | B`** (union) : la variable contient l'un **ou** l'autre. On peut
+  appeler ce que **les deux** ont en commun (`configurer`, `demarrer`,
+  `mettreAJour`), pas ce qui n'appartient qu'à un seul (`definirRepere`,
+  appelé avant, sur `CameraFixe` directement).
+- **`objet:IsA("BasePart")`** dans un `if` **affine le type** : après le test,
+  luau-lsp sait que `objet` est une `BasePart` (et plus seulement une
+  `Instance`), donc il accepte `definirRepere(objet)` et `objet.Position`.
+- Passer un fichier en `--!strict` fait apparaître ce qui n'était pas sûr :
+  dans `CameraMobile`, `pointSuivi` pouvait valoir `nil` au moment du
+  `:Lerp`, et `FindFirstChild` renvoie une `Instance`, pas une `BasePart`.
+
+Le `require` « pour le type » exécute le module : sans danger s'il respecte
+la règle « rien d'actif au `require` ». Pour le projet, la variante
+`typeof` suffit ; `Types.luau` sert quand deux modules doivent se connaître
+mutuellement, ou pour une interface commune à plusieurs modules
+(`Types.Camera` pour `CameraFixe` et `CameraMobile`).
+
+⚠️ `return ConfigManche :: Types.ConfigManche` (conversion avec `::`) ne
+vérifie **pas** que le module est complet : une fonction oubliée passe sans
+message. Utiliser la variable typée.
+
+### Passer les modules en classes ?
+Ça marche (un module peut renvoyer une classe avec `new`), mais ce n'est utile
+que là où **plusieurs exemplaires** existent en même temps, chacun avec son
+état.
+
+| Garder un module singleton | Passer en classe (`new`) |
+|---|---|
+| Il n'en existe **qu'un par côté** : `ConfigManche`, `Constantes`, l'interface du joueur (`GestionGUI`), le gestionnaire de jeu | Il en existe **un par joueur ou par objet** : un candidat côté serveur (score, recharge du dash), une auto-tamponneuse (manche 4), plus tard la RH |
+| L'état vit dans des variables locales du module | L'état vit dans `self`, propre à chaque exemplaire |
+
+Cas intermédiaire, **les caméras** : un seul joueur, une seule caméra active,
+donc le singleton suffit. En classe, on gagnerait un cycle de vie plus
+simple : créer une caméra neuve à chaque manche (`CameraFixe.new(repere,
+reglages)`) au lieu de remettre à zéro l'ancienne (`configurer`, `demarrer`).
+
+**Pièges en passant aux classes**
+- **`:` et `.`** : `camera:mettreAJour(dt)` passe `camera` comme `self` ;
+  `camera.mettreAJour(dt)` ne le passe pas (`self` vaut `dt`, et tout casse).
+- **Une méthode donnée en fonction perd son `self`** :
+  `RunService:BindToRenderStep(nom, priorite, camera.mettreAJour)` appellera
+  `mettreAJour(dt)` sans `self`. Envelopper dans une fonction :
+  ```lua
+  RunService:BindToRenderStep(nom, priorite, function(dt)
+  	camera:mettreAJour(dt)
+  end)
+  ```
+  (Même chose pour `:Connect`.)
+- **Nettoyer** : un exemplaire qui branche des événements doit les
+  débrancher quand on n'en veut plus (une méthode `detruire()` qui fait
+  `connexion:Disconnect()`), sinon l'ancien continue de tourner.
+
+### Une classe singleton hors d'un module ?
+**Une classe peut s'écrire dans n'importe quel script**, pas seulement dans
+un `ModuleScript` : c'est une table locale avec une métatable. Pour qu'il
+n'en existe **qu'un exemplaire**, on ne donne pas de `new` public, seulement
+une fonction qui crée l'exemplaire **la première fois** puis renvoie
+toujours le même (côté Unity : `public static Score Instance`).
+```lua
+-- Dans un Script ou un LocalScript
+local Score = {}
+Score.__index = Score
+
+local exemplaireUnique = nil
+
+function Score.obtenir()
+	if exemplaireUnique == nil then
+		exemplaireUnique = setmetatable({ points = 0 }, Score)
+	end
+	return exemplaireUnique
+end
+
+function Score.ajouter(self, n)
+	self.points += n
+end
+
+Score.obtenir():ajouter(1)
+print(Score.obtenir().points)   -- 1 : c'est toujours le même exemplaire
+```
+**La limite** : une table locale n'est visible **que dans ce script**. Un
+autre script ne peut pas y accéder (il n'y a pas de `require` d'un `Script`).
+Deux façons de la partager :
+- **La passer en paramètre** aux modules qui en ont besoin (injection de
+  dépendances, voir plus haut) : avec un seul `Script` et un seul
+  `LocalScript`, c'est naturel.
+- **En faire un `ModuleScript`** : un module est **déjà un singleton**,
+  exécuté une fois par côté, et tous les `require` reçoivent la même table.
+  C'est la façon habituelle dans Roblox.
+
+À éviter : la ranger dans `_G` ou `shared` (tables globales partagées entre
+scripts) : pas d'ordre de chargement garanti, pas de types, et la règle
+selene `global_usage` le signale.
+
+### Partager les types entre modules : un module `Types`
+Un type n'existe que dans son fichier ; pour le voir ailleurs, il faut
+`export type` **et** un `require` du fichier qui le définit. Il n'y a pas
+d'`import` « types seulement » en Luau. Problème avec l'injection de
+dépendances (les modules ne font plus de `require`) ou les `require` croisés.
+
+Solution courante : **un module qui ne contient que des types**,
+`src/shared/Types.luau`. Il ne charge rien, ne fait rien, et chaque module
+peut le charger sans risque de boucle. Côté C# : un fichier d'interfaces
+(`ICompteur`, `ICamera`).
+```lua
+--!strict
+-- src/shared/Types.luau : uniquement des types
+export type Compteur = {
+	valeur: number,
+	incrementer: (self: Compteur) -> (),
+}
+
+export type Camera = {
+	configurer: (attributs: { [string]: any }) -> (),
+	demarrer: () -> (),
+	mettreAJour: (dt: number) -> (),
+}
+
+return {}
+```
+La classe annonce qu'elle fournit ce type :
+```lua
+--!strict
+local Types = require(game:GetService("ReplicatedStorage").Shared.Types)
+
+local Compteur = {}
+Compteur.__index = Compteur
+
+function Compteur.new(depart: number): Types.Compteur
+	local self = setmetatable({ valeur = depart }, Compteur)
+	return self :: any   -- voir la remarque ci-dessous
+end
+
+function Compteur.incrementer(self: Types.Compteur)
+	self.valeur += 1
+end
+
+return Compteur
+```
+Et n'importe quel module, même sans charger `Compteur`, peut typer un
+paramètre reçu par injection :
+```lua
+local function utiliser(compteur: Types.Compteur)
+	compteur:incrementer()
+end
+```
+Vérifié avec luau-lsp en `--!strict` : `compteur.valeur = "texte"` et
+`compteur.valeu` sont signalés dans le module qui ne fait que recevoir le
+compteur.
+
+- **Le `:: any` dans `new`** : sans lui, le nouveau solveur de types refuse
+  la conversion (pour lui, les méthodes venues de la métatable sont en
+  lecture seule, alors que le type décrit un champ modifiable). Autre
+  écriture, sans conversion : `read incrementer: (self: Compteur) -> ()`
+  dans le type (syntaxe récente du nouveau solveur, à tester dans Studio).
+- Le type décrit **ce qu'on promet** ; rien ne vérifie automatiquement que la
+  classe le respecte (ajouter une méthode au type sans l'écrire dans la
+  classe ne sera vu qu'à l'appel).
+
+### Regrouper les constantes dans un seul module
+Un `const` (ou un `local`) n'existe que dans son fichier : les mêmes noms
+finissent recopiés partout (`"Configuration"`, `"Manche"`…), parfois sous des
+noms de variables différents, et une faute de frappe dans l'un des fichiers
+ne se voit pas. Solution : **un module de constantes**, dans `src/shared/`
+pour que le serveur et le client le lisent. Côté Unity : une classe
+`static class Constantes` avec des `const string`.
+
+```lua
+-- src/shared/Constantes.luau
+local Constantes = {
+	Configuration = table.freeze({
+		Nom = "Configuration",
+		AttributManche = "Manche",
+	}),
+	Camera = table.freeze({
+		Reglages = "ReglagesCamera",
+		Repere = "RepereCamera",
+		AttributType = "Type",
+		TypeFixe = "Fixe",
+		TypeMobile = "Mobile",
+	}),
+	Personnage = table.freeze({
+		Reglages = "ReglagesPersonnage",
+		VitesseMarche = "VitesseMarche",
+		HauteurSaut = "HauteurSaut",
+		DirectionGaucheDroite = "DirectionGaucheDroite",
+		DirectionAvantArriere = "DirectionAvantArriere",
+	}),
+}
+
+return table.freeze(Constantes)
+```
+Utilisation :
+```lua
+local Constantes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constantes"))
+
+local configuration = ReplicatedStorage:FindFirstChild(Constantes.Configuration.Nom)
+local manche = configuration:GetAttribute(Constantes.Configuration.AttributManche)
+```
+- **`table.freeze`** rend la table **en lecture seule** : une écriture
+  (`Constantes.Camera.TypeFixe = "x"`) provoque une erreur. Il ne gèle
+  **qu'un niveau** : d'où un `table.freeze` sur chaque sous-table.
+- **Faute de frappe** : `Constantes.Camera.Repre` vaut `nil` sans erreur à
+  l'exécution, mais en `--!strict` l'éditeur la souligne (la clé n'existe
+  pas dans la table).
+- **Raccourci** dans un fichier qui s'en sert beaucoup :
+  `local CAMERA = Constantes.Camera`, puis `CAMERA.Repere`.
+- **Quoi y mettre** : les **noms partagés entre plusieurs fichiers**,
+  surtout ceux des objets et attributs de la scène (ils doivent être
+  identiques dans Studio et dans le code). Les réglages propres à un seul
+  module (valeurs par défaut d'une caméra, `VITESSE` de lissage) peuvent
+  rester dans ce module.
+- `src/shared/` est **lisible par les joueurs** : rien de secret dedans. Des
+  constantes réservées au serveur iraient dans un module de `src/server/`.
+
+### Un seul `Script`, un seul `LocalScript`, le reste en modules
+Organisation courante dans les jeux Roblox (« single script
+architecture ») : **un seul script par côté**, qui charge les modules et les
+démarre **dans l'ordre voulu**. Côté Unity : un `GameManager` qui initialise
+les systèmes, au lieu de compter sur l'ordre des `Start()`.
+
+```
+src/server/
+  Main.server.luau         le seul Script
+  Manches.luau             sort la map de ServerStorage
+  ReglagesPersonnage.luau  vitesse, saut, autorisations
+src/client/
+  Main.client.luau         le seul LocalScript
+  Cameras/…                CameraFixe, CameraMobile
+  InterfaceManche.luau     ScreenGui de la manche, boutons
+  FiltreDeplacement.luau
+src/shared/
+  Constantes.luau
+  ConfigManche.luau
+```
+```lua
+-- src/server/Main.server.luau
+local Manches = require(script.Parent.Manches)
+local ReglagesPersonnage = require(script.Parent.ReglagesPersonnage)
+
+Manches.demarrer()             -- d'abord : la map arrive dans Workspace
+ReglagesPersonnage.demarrer()  -- ensuite : elle est déjà là, pas d'attente
+```
+
+**Avantages**
+- **Ordre de démarrage maîtrisé** : avec plusieurs scripts, Roblox les lance
+  dans un ordre qu'on ne choisit pas, d'où les `WaitForChild` « au cas où ».
+- **Dépendances visibles** : chaque module dit ce dont il a besoin
+  (`require`), le script principal montre tout ce qui tourne.
+- Un module se relit et se teste seul.
+
+**Règles pour que ça marche**
+1. **Rien d'actif au `require`** : un module ne fait que définir ses
+   fonctions ; le travail démarre dans une fonction (`demarrer()`) appelée
+   par le script principal. Un `WaitForChild` sans délai ou une boucle au
+   premier niveau d'un module bloquerait **tout** le démarrage.
+2. **Les boucles et attentes longues dans `task.spawn`** (ou des événements
+   `:Connect`), pour ne pas bloquer les modules suivants. Brancher les
+   `:Connect` **en premier** : ils ne bloquent jamais.
+
+   Cas vécu (`GestionnaireJeu.client.luau`) : `main()` appelait
+   `surArriveeJoueur()` puis `RunService.PostSimulation:Connect(...)`. En
+   manche 3, `surArriveeJoueur` attendait `playerGui:WaitForChild("Manche3")`
+   sans délai, alors qu'aucune interface `Manche3` n'existe : attente infinie,
+   le `Connect` n'était jamais atteint, le blocage des déplacements jamais
+   lancé. Corrections : `Connect` en premier, `WaitForChild(nom, 5)` avec un
+   cas « pas d'interface » normal, et `task.spawn` pour les étapes
+   indépendantes.
+3. **Une erreur au démarrage d'un module arrête les suivants** : démarrer
+   les modules indépendants avec `task.spawn(Module.demarrer)`, ou les
+   protéger avec `pcall`, pour qu'une panne n'éteigne pas tout le jeu.
+4. **Pas de `require` en boucle** : si A charge B et B charge A, Roblox
+   s'arrête sur une erreur de chargement récursif. Les dépendances vont
+   dans un seul sens (par exemple : script principal → modules de manche →
+   `ConfigManche` → `Constantes`).
+5. **Chaque module au bon endroit** : `src/client/` s'il ne sert qu'au
+   joueur (`LocalPlayer`, `PlayerGui`, caméra), `src/server/` s'il ne sert
+   qu'au serveur, `src/shared/` seulement s'il sert aux deux.
+6. `Main.client.luau` plutôt que `init.client.luau` : ce dernier
+   transformerait le dossier `Client` lui-même en script (partie 10, « Fichier
+   `init.client.luau` »).
+
+### Passer les modules en paramètres (injection de dépendances)
+Possible : le script principal fait **tous les `require`**, puis donne à
+chaque module ce dont il a besoin à son démarrage. Côté Unity : l'injection
+de dépendances (Zenject / VContainer), ou des références remplies par un
+`GameManager` au lieu de `FindObjectOfType`.
+
+```lua
+-- src/server/ReglagesPersonnage.luau : aucun require
+local ReglagesPersonnage = {}
+
+local configManche = nil   -- fourni au démarrage
+
+function ReglagesPersonnage.demarrer(dependances)
+	configManche = dependances.ConfigManche
+	-- ... branche PlayerAdded / CharacterAdded
+end
+
+return ReglagesPersonnage
+```
+```lua
+-- src/server/Main.server.luau : tous les require ici
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ConfigManche = require(ReplicatedStorage.Shared.ConfigManche)
+local Manches = require(script.Parent.Manches)
+local ReglagesPersonnage = require(script.Parent.ReglagesPersonnage)
+
+Manches.demarrer({ ConfigManche = ConfigManche })
+ReglagesPersonnage.demarrer({ ConfigManche = ConfigManche })
+```
+
+| Avantages | Inconvénients |
+|---|---|
+| Toutes les dépendances sont lisibles dans le script principal | Plus de code : chaque module reçoit une table, le script principal grossit |
+| Plus de `require` croisés possibles (un module ne charge rien) | Une dépendance oubliée donne `nil`, vu seulement à l'exécution |
+| On peut donner une autre version d'un module (une fausse `ConfigManche` pour tester, `CameraFixe` ou `CameraMobile` selon la manche) | Il faut faire « descendre » une dépendance de module en module si un module en démarre un autre |
+| Les modules ne dépendent plus des chemins de Studio | Moins habituel dans Roblox : les exemples officiels font des `require` directs |
+
+À savoir : ce n'est **pas nécessaire pour partager** un module. `require`
+renvoie déjà **la même table** à tous les scripts d'un même côté (voir plus
+haut) : deux modules qui chargent `ConfigManche` voient le même cache.
+L'intérêt de l'injection est de **découpler**, pas de partager.
+
+**Compromis conseillé** :
+- `require` direct pour les modules **stables, sans état** : `Constantes`,
+  petites fonctions utilitaires. Les injecter partout n'apporte rien.
+- **Injection** pour ce qui **varie** ou porte un **état** : la caméra
+  choisie pour la manche (`CameraFixe` / `CameraMobile`, le patron
+  *Strategy*), `ConfigManche`, plus tard les `RemoteEvent`.
+
 ### Des attributs sur un script, comme des `[SerializeField]` ?
 **Dans Roblox seul : oui.** Un script est un objet comme un autre : on peut
 lui ajouter des attributs dans **Propriétés**, et il les lit avec
@@ -2474,7 +3127,16 @@ de Roblox (`dance`, `cheer`, `wave`…), utilisables partout.
 |---|---|---|
 | Animations par défaut du personnage (script `Animate`) | Oui, elles appartiennent à Roblox | Pendant un test : `Workspace > <ton nom> > Animate > dance > Animation1` (ou `sit`, `cheer`, `wave`, `point`, `laugh`…), propriété `AnimationId` à copier |
 | Emotes et animations de la boutique d'avatars (catégorie *Emotes*) | En principe oui, elles appartiennent à Roblox (R15) | L'identifiant affiché dans l'adresse de la page est celui de l'**article**, pas forcément celui de l'animation : à vérifier en test |
-| Animations publiées par d'autres créateurs (Toolbox) | **En général non** : une animation ne se charge que dans un jeu du même propriétaire | — |
+| Animations publiées par d'autres créateurs (Boutique des créateurs / Toolbox) | **Seulement si** l'animation est en **Utilisation libre (Open Use)** ou si son créateur a donné la permission à notre jeu (confidentialité des ressources, *asset privacy*) ; sinon elle ne se charge pas | Page de l'animation dans le Creator Hub : vérifier qu'elle est *Open Use* |
+| Modèle de la Toolbox qui contient la **source** de l'animation (`KeyframeSequence`) | Oui, après l'avoir **republiée à son nom** : ouvrir la source dans l'Éditeur d'animation, puis *Publish to Roblox* | Respecter la licence indiquée par le créateur |
+
+Règle générale (docs Roblox, *Asset privacy*) : une ressource **Restricted**
+ne se charge, dans Studio comme en jeu, que pour les créateurs et les jeux
+auxquels son propriétaire a donné la permission ; une ressource **Open Use**
+est utilisable par tous. Sources :
+[Asset privacy](https://create.roblox.com/docs/projects/assets/privacy),
+[Creator Store](https://create.roblox.com/docs/production/creator-store),
+[Sharing Animation Assets with Connections and Groups](https://devforum.roblox.com/t/sharing-animation-assets-with-connections-and-groups/3892540).
 
 Une animation refusée ne plante pas le script : la Sortie affiche un message
 du type `Failed to load animation` et le personnage ne bouge pas. Tester
@@ -2684,6 +3346,631 @@ vérifier dans l'Assistant de la version installée.
   généré par IA, vérifier que la licence du modèle d'IA autorise l'usage
   commercial (le jeu peut rapporter des Robux).
 
+### Utiliser des animations Mixamo
+**Pas d'import direct** : un squelette Mixamo a ses propres os
+(`mixamorig:Hips`, `mixamorig:Spine`…), alors qu'une animation pour les
+avatars Roblox doit viser un squelette **R15** aux noms et à la hiérarchie
+imposés (`LowerTorso`, `UpperTorso`, `LeftUpperArm`…). Studio ne fait pas la
+correspondance tout seul : l'import d'août 2026 (« Animation Import
+Improvements ») ajoute l'échelle, la pose de repos et le type de rig, mais
+**aucun renommage d'os**. Importée telle quelle, une animation Mixamo arrive
+vide ou inutilisable. Il faut **recibler** (*retargeting*) l'animation sur
+un squelette R15 dans **Blender**. Côté Unity, c'est ce que fait le système
+*Humanoid* (Avatar) automatiquement ; ici, on le fait à la main.
+
+**1. Exporter un mannequin R15 depuis Studio** : onglet **Avatar** →
+*Rig Builder* (R15, bloc), puis clic droit sur le mannequin →
+**Exporter la sélection (Export Selection)** → fichier `.fbx`.
+
+**2. Télécharger l'animation sur Mixamo** (mixamo.com, compte Adobe
+gratuit) : format **FBX**, **30 images/s**, option **Sans peau (Without
+Skin)** (seulement le squelette), et cocher **Sur place (In Place)** quand
+elle existe : sinon le personnage avance pendant l'animation (gênant pour
+les jumping jacks ou la cloche-pied de la manche 2).
+
+**3. Recibler dans Blender** : importer les deux `.fbx`, puis transférer
+l'animation du squelette Mixamo vers le squelette R15 avec une extension de
+reciblage (gratuite : *Rokoko Studio Live*, panneau *Retargeting*, qui
+associe les os automatiquement ; vérifier la liste des correspondances),
+puis **cuire** (*bake*) l'animation sur le squelette R15.
+
+**4. Exporter** depuis Blender le squelette R15 avec son animation, en `.fbx`.
+
+**5. Importer dans Studio** : onglet **Avatar** → **Éditeur d'animation**
+(*Clip Editor*), sélectionner un mannequin R15 → `⋯` → **Importer → Depuis
+un fichier (From File)** → le `.fbx`. Dans la fenêtre d'options : **Type de
+rig : R15**, **Échelle (Rig Scale)** si la taille ne correspond pas (Blender
+travaille en mètres, 1 stud = 0,28 m).
+- Mixamo produit **beaucoup d'images clés** : `⋯` → optimiser les images
+  clés (*Optimize Keyframes*) pour alléger.
+- Régler la **priorité `Action`** et la **boucle** si besoin (partie 13).
+- `⋯` → **Publier sur Roblox (Publish to Roblox)** : on obtient
+  l'`AnimationId`, à ranger dans `Constantes` comme les autres.
+
+**À savoir**
+- C'est le chemin décrit par la communauté (forum des développeurs Roblox),
+  pas une procédure officielle : faire un premier essai avec une seule
+  animation courte.
+- **Licence** : les conditions d'Adobe autorisent l'usage des animations
+  Mixamo dans un jeu, mais pas la revente ou la diffusion des fichiers
+  bruts. À relire avant publication.
+- L'animation publiée appartient au compte qui l'a publiée : elle ne se joue
+  que dans les jeux de ce compte (partie 13).
+
+Sources : [Import emotes (docs Roblox)](https://create.roblox.com/docs/avatar/emotes/import),
+[Character bodies specifications](https://create.roblox.com/docs/avatar/character-bodies/specifications),
+[Animation Import Improvements](https://devforum.roblox.com/t/animation-import-improvements/4775593),
+[How do I import Mixamo animations onto Roblox Rigs?](https://devforum.roblox.com/t/how-do-i-import-mixamo-animations-onto-roblox-rigs/2828449),
+[Need a guide on how to import an animation from Mixamo (2025)](https://devforum.roblox.com/t/need-a-guide-on-how-to-import-an-animation-from-mixamo-2025/3540028).
+
+---
+
+## 15. Manche 4 : dash et poussées
+
+Besoin (`3C.md`, partie 4) : les candidats, **à pied**, se poussent sur une
+plateforme au-dessus de la lave ; déplacement relatif à l'écran (M4-K5),
+**dash avec temps de recharge** (`Espace` / `A` / bouton à l'écran) qui
+percute et éjecte, chute dans la lave = éliminé. Caméra fixe : déjà gérée
+(`CameraFixe`).
+
+Décision du 2027-01-01 : **plus d'auto-tamponneuses** (complexité inutile).
+Le personnage garde son déplacement normal ; tout passe par le dash et la
+poussée calculée par le serveur.
+
+### Étape 1 : la plateforme et la chute
+- Plateforme circulaire **ancrée**, lave dessous (une `Part` ancrée, sans
+  collision, matériau `Neon` ou `CrackedLava`).
+- **Éliminer** : un script serveur vérifie à chaque `Heartbeat` la hauteur de
+  chaque `HumanoidRootPart` ; sous le niveau de la plateforme moins quelques
+  studs = éliminé. Plus fiable qu'un `Touched` sur la lave.
+
+### Étape 2 : le dash (client)
+`ContextActionService:BindAction` relie `Espace`, `A` de la manette **et
+crée le bouton tactile** (3ᵉ argument à `true`) : les trois commandes de
+M4-K3 en une ligne. Le saut est bloqué (`HauteurSaut = 0` dans
+`ReglagesPersonnage`), `Espace` est libre.
+
+Le dash : une **`LinearVelocity`** posée pendant 0,3 s sur la racine, qui
+impose une vitesse (côté Unity : `rb.velocity` forcé pendant 0,3 s). Le
+client est propriétaire de la physique de son personnage : il peut le faire
+lui-même, sans passer par le serveur.
+```lua
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+
+local DUREE_DASH = 0.3
+local VITESSE_DASH = 48      -- ≈ 3 × la vitesse de marche
+local RECHARGE = 3
+
+local joueur = Players.LocalPlayer
+local dernierDash = -math.huge
+
+local function dasher(_nomAction, etat, _entree)
+	if etat ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	if os.clock() - dernierDash < RECHARGE then
+		return Enum.ContextActionResult.Sink   -- encore en recharge
+	end
+	local personnage = joueur.Character
+	local racine = personnage and personnage:FindFirstChild("HumanoidRootPart")
+	local humanoid = personnage and personnage:FindFirstChildOfClass("Humanoid")
+	if racine == nil or humanoid == nil then
+		return Enum.ContextActionResult.Sink
+	end
+	dernierDash = os.clock()
+
+	-- Direction du déplacement, ou celle où regarde le personnage à l'arrêt (M4-K4)
+	local direction = humanoid.MoveDirection
+	if direction.Magnitude < 0.1 then
+		direction = racine.CFrame.LookVector
+	end
+	direction = Vector3.new(direction.X, 0, direction.Z).Unit
+
+	local attache = Instance.new("Attachment")
+	attache.Parent = racine
+	local poussee = Instance.new("LinearVelocity")
+	poussee.Attachment0 = attache
+	poussee.MaxForce = math.huge
+	poussee.VectorVelocity = direction * VITESSE_DASH
+	poussee.Parent = racine
+
+	task.delay(DUREE_DASH, function()
+		poussee:Destroy()
+		attache:Destroy()
+	end)
+	return Enum.ContextActionResult.Sink
+end
+
+ContextActionService:BindAction("Dash", dasher, true, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+```
+- `os.clock()` : un chronomètre en secondes ; la recharge compare l'heure
+  du dernier dash à maintenant (côté Unity : `Time.time`).
+- `MoveDirection` est déjà relatif à la caméra : avec la caméra fixe, haut
+  de l'écran = haut de l'écran.
+- La `LinearVelocity` impose aussi la vitesse verticale : pendant 0,3 s, le
+  personnage ne tombe pas. Un dash raté au bord fait tomber juste après.
+- Bouton tactile : `ContextActionService:SetPosition("Dash", UDim2...)` pour
+  le placer à droite, à la place du bouton de saut.
+- Ne relier l'action qu'en manche 4 (`UnbindAction("Dash")` sinon).
+
+### Étape 3 : la poussée du dash (serveur) — à prototyper en premier
+Problème (partie 9, *network ownership*) : la **cible** est simulée par
+**son propre** ordinateur. Si l'auteur du dash la pousse de son côté, la
+cible ne le « sent » pas vraiment. Solution courante :
+1. Le client prévient le serveur qu'il dashe (`RemoteEvent`
+   `Dash:FireServer()`), le serveur vérifie la recharge.
+2. Pendant les 0,3 s du dash, le serveur regarde à chaque `Heartbeat` si une
+   autre racine est **à moins de quelques studs** de celle de l'auteur
+   (plus fiable que `Touched`).
+3. S'il y a choc, le serveur **pose une `LinearVelocity` dans la racine de la
+   cible**, pour une courte durée. L'objet est **répliqué** à la cible, et
+   c'est son ordinateur, propriétaire de sa physique, qui applique la
+   poussée : elle part vraiment.
+```lua
+local Debris = game:GetService("Debris")
+
+local function pousser(personnage, direction, vitesse, duree)
+	local racine = personnage:FindFirstChild("HumanoidRootPart")
+	if racine == nil then
+		return
+	end
+	local attache = Instance.new("Attachment")
+	attache.Parent = racine
+	local poussee = Instance.new("LinearVelocity")
+	poussee.Attachment0 = attache
+	poussee.MaxForce = math.huge
+	poussee.VectorVelocity = direction * vitesse
+	poussee.Parent = racine
+	Debris:AddItem(poussee, duree)   -- détruit automatiquement après `duree` secondes
+	Debris:AddItem(attache, duree)
+end
+```
+Les contacts simples (sans dash) se règlent tout seuls par la physique, en
+plus doux.
+
+**Poussée équitable** : une `LinearVelocity` **impose une vitesse**, quelle
+que soit la masse du personnage. Un grand avatar (Rthro) est donc éjecté
+aussi loin qu'un petit : pas besoin de corps de même poids pour tous.
+
+### Le dash complet : deux modules
+Version complète écrite dans la conversation du 2027-01-01 (vérifiée avec
+luau-lsp en `--!strict` et selene) :
+- **`src/client/Dash.luau`** : `Dash.demarrer()` relie `Espace`, `A` et un
+  bouton tactile (`BindAction` + `SetTitle`), vérifie la recharge avec
+  `os.clock()`, lance l'élan (`LinearVelocity` 0,3 s dans la direction de
+  `MoveDirection`, ou du regard à l'arrêt) et prévient le serveur
+  (`FireServer()`). `Dash.arreter()` fait `UnbindAction`.
+- **`src/server/Poussee.luau`** : `Poussee.demarrer()` **crée lui-même** le
+  `RemoteEvent` `Dash` dans `ReplicatedStorage` (rien à faire dans Studio).
+  À chaque dash reçu : le serveur **revérifie la recharge** (le client peut
+  tricher), puis surveille pendant 0,3 s, à chaque `Heartbeat`, les
+  adversaires à moins de 5 studs de l'auteur ; chacun touché reçoit **une
+  seule** poussée (`LinearVelocity` 70 studs/s pendant 0,35 s), dans la
+  direction auteur → cible, à plat.
+- Branchement : côté client, `Dash.demarrer()` seulement en manche 4 ; côté
+  serveur, `Poussee.demarrer()` au lancement.
+
+Réglages de départ, à calibrer en test : durée 0,3 s, vitesse du dash 48,
+recharge 3 s, rayon de choc 5 studs, poussée 70 studs/s pendant 0,35 s.
+
+### Tester à plusieurs dans Studio
+Onglet **Test** → **Clients et serveurs (Clients and Servers)**, choisir
+**2 joueurs**, puis **Démarrer** : Studio ouvre un serveur et deux fenêtres de
+joueurs. Indispensable pour voir les poussées vues de chaque côté.
+
+### Ordre de travail conseillé
+1. Plateforme + lave + élimination par la hauteur.
+2. Dash du joueur seul (`BindAction` + `LinearVelocity`).
+3. **Poussée par le serveur, à deux joueurs** : c'est le point risqué.
+4. Effets (son, secousse M4-C4), indicateur de recharge sur le bouton de
+   dash.
+
+### Pour référence : l'auto-tamponneuse (abandonnée)
+Idée abandonnée le 2027-01-01 (complexité inutile). Ces notes restent
+valables pour attacher un objet à un personnage ou comprendre un modèle de
+la Boîte à outils.
+
+#### Deux façons de faire une auto-tamponneuse
+
+| | **A. Personnage « habillé » d'une voiture** (conseillé) | B. Vrai véhicule (`VehicleSeat`, roues, moteurs) |
+|---|---|---|
+| Principe | Le personnage marche normalement ; une carrosserie est **soudée** autour de lui | Le personnage s'assoit dans un véhicule physique qui roule |
+| Contrôles | Ceux de Roblox, **gratuits** : clavier, stick, joystick mobile, relatifs à la caméra | Accélérer / tourner (conduite de voiture), contraire à M4-K5 |
+| Difficulté | Faible | Élevée (réglage des roues, des moteurs, de la suspension) |
+| Glisse (M4-P4) | Le `Humanoid` s'arrête net : à simuler plus tard si on la garde | Naturelle |
+
+On part sur **A** : tout ce qui marche déjà (contrôles, caméra, réglages
+`ReglagesPersonnage`) reste valable, et la glisse pourra venir plus tard.
+
+#### Un « prefab » d'auto-tamponneuse tout fait ?
+L'équivalent du prefab, dans Roblox, est un **`Model`** : on le range dans
+`ServerStorage` et on le clone (`:Clone()`, comme `Instantiate`). Roblox n'en
+fournit pas d'officiel pour une auto-tamponneuse, mais la **Boîte à outils
+(Toolbox)** → **Modèles**, recherche « bumper car », en propose des gratuits,
+faits par la communauté.
+
+Précautions avant d'en utiliser un :
+- **Scripts cachés** : les modèles gratuits contiennent souvent des scripts,
+  parfois malveillants (« backdoors » qui donnent le contrôle du jeu à
+  quelqu'un d'autre). Signes typiques : `require(` suivi d'un **nombre**,
+  `getfenv`, `loadstring`. Dans l'Explorateur, déplier tout le modèle et
+  **supprimer tous les scripts** : notre code est dans `src/`, de toute façon.
+- **Conduite** : la plupart sont des véhicules à `VehicleSeat` (accélérer /
+  tourner), pas notre conduite relative à l'écran (M4-K5). On ne garde que
+  **la forme** (les pièces, les `MeshPart`), qui sert de carrosserie à
+  souder sur le personnage (voir « Attacher une carrosserie au personnage »).
+- **Pièces** : tout désancrer (`Anchored` décoché), sinon le personnage est
+  figé une fois la carrosserie soudée ; vérifier la taille et la masse.
+
+Autres sources : en faire une soi-même avec des blocs (quelques `Part`
+suffisent pour un prototype), ou générer le modèle 3D (partie 14).
+
+#### « Je m'assois dans le modèle sans aucun script » : l'objet `Seat`
+Un modèle peut contenir un **`Seat`** (siège) : une `Part` spéciale dont le
+**comportement est fourni par le moteur**, sans script. Quand un personnage
+le touche, Roblox le **soude** au siège (un `Weld` nommé `SeatWeld` apparaît),
+passe `Humanoid.Sit` à `true` et joue l'animation assise. Sauter le fait
+descendre. Côté Unity : un composant tout fait, comme un `CharacterController`
+qu'on n'a pas eu à programmer.
+
+Variante **`VehicleSeat`** : en plus, elle lit les commandes du joueur assis
+(propriétés `Throttle` et `Steer`, de -1 à 1) pour faire avancer un vrai
+véhicule (moteurs, roues). C'est la conduite « voiture » (approche B).
+
+Conséquence pour notre approche A (personnage qui marche, carrosserie soudée) :
+un personnage **assis ne marche plus**. Pour garder les contrôles de
+déplacement, désactiver le siège (propriété **`Disabled`** cochée) ou le
+remplacer par une simple `Part`, et donner l'air assis avec une animation
+(partie 13).
+
+Trouvé dans la place : `Workspace > Rigged bumper car > Body > … > Seat`
+(un `Seat`, pas un `VehicleSeat`), avec à côté une **`WeldConstraint`**. Les
+deux travaillent ensemble :
+- le **`Seat`** fait asseoir (comportement du moteur) ;
+- la **`WeldConstraint`** **colle** le `Seat` (souvent invisible) à la pièce
+  visible du siège, pour qu'il suive la voiture. Sans elle, le `Seat`, non
+  ancré, tombe tout seul au sol : on ne peut plus s'asseoir **dans** la
+  voiture, ce qui peut faire croire que c'était la soudure qui faisait
+  asseoir.
+
+Pour en avoir le cœur net : cocher **`Disabled`** sur le `Seat` en gardant la
+`WeldConstraint` → plus personne ne s'assoit.
+
+`WeldConstraint` en bref : soude deux pièces (`Part0`, `Part1`) dans leur
+position actuelle, sans rien d'autre. Côté Unity : un `FixedJoint`.
+
+#### Attacher une carrosserie au personnage
+1. Construire un modèle `AutoTamponneuse` dans Studio (carrosserie,
+   pare-chocs), le ranger dans `ServerStorage`.
+2. Un script serveur, à chaque apparition en manche 4 (`CharacterAdded`) :
+   clone le modèle, le place sur le `HumanoidRootPart`, le **soude** avec une
+   `WeldConstraint` (`Part0` = la racine, `Part1` = la carrosserie), puis le
+   range dans le personnage. Côté Unity : un enfant collé au `Rigidbody`
+   par un `FixedJoint`.
+3. **Même poids pour tous** (M4-P1) : mettre `Massless = true` sur les
+   parties de l'avatar (sauf `HumanoidRootPart`) et donner sa masse à la
+   carrosserie : un avatar Rthro ne pousse pas plus fort qu'un petit.
+4. Pas d'`Anchored` sur la carrosserie (elle serait figée), `CanCollide`
+   coché sur le pare-chocs : c'est lui qui touche les autres.
+
+**Mise en pratique avec le modèle trouvé (« Rigged bumper car »)**
+
+Dans Studio :
+1. **Supprimer le `Seat`** et sa `WeldConstraint` (un personnage assis ne
+   marche plus).
+2. Ranger le modèle dans **`ServerStorage`**, le renommer `AutoTamponneuse`,
+   et régler sa propriété **`PrimaryPart`** sur sa pièce `RootPart`. Le
+   modèle est déjà « riggé » : chaque pièce est reliée à `RootPart` par un
+   `Motor6D`, il suffit donc de souder `RootPart` au personnage.
+3. Sur toutes les pièces : **`CanCollide` décoché** et **`Massless` coché**,
+   sauf la carrosserie (`Body`) qui garde `CanCollide` (c'est elle qui touche
+   les autres). Sinon les roues frottent au sol et le personnage est freiné,
+   ou soulevé.
+4. Deux **attributs** sur le modèle pour le régler sans toucher au code :
+   `Decalage` (`Vector3`, position de la voiture par rapport à la racine du
+   personnage, par exemple `0, -2, 0`) et `RotationY` (nombre, en degrés, si
+   l'avant de la voiture ne regarde pas dans le même sens que le personnage).
+
+Dans le code (module serveur, appelé sur `CharacterAdded` en manche 4) :
+```lua
+-- src/server/AutoTamponneuse.luau
+local ServerStorage = game:GetService("ServerStorage")
+
+local AutoTamponneuse = {}
+
+function AutoTamponneuse.attacher(personnage: Model): ()
+	local racine = personnage:WaitForChild("HumanoidRootPart", 5)
+	local modele = ServerStorage:FindFirstChild("AutoTamponneuse")
+	if racine == nil or not racine:IsA("BasePart") or modele == nil or not modele:IsA("Model") then
+		warn("[AutoTamponneuse] racine du personnage ou modèle introuvable")
+		return
+	end
+
+	local voiture = modele:Clone()
+	-- GetAttribute ne sait pas quel type il renvoie : on le précise avec ::
+	local decalage = (voiture:GetAttribute("Decalage") :: Vector3?) or Vector3.new(0, -2, 0)
+	local rotationY = (voiture:GetAttribute("RotationY") :: number?) or 0
+
+	-- 1. Placer la voiture autour du personnage AVANT de souder
+	voiture:PivotTo(racine.CFrame * CFrame.new(decalage) * CFrame.Angles(0, math.rad(rotationY), 0))
+
+	-- 2. Souder : la WeldConstraint garde la position relative actuelle
+	local soudure = Instance.new("WeldConstraint")
+	soudure.Part0 = racine
+	soudure.Part1 = voiture.PrimaryPart
+	soudure.Parent = racine
+
+	-- 3. La voiture fait partie du personnage : détruite avec lui à sa mort
+	voiture.Parent = personnage
+end
+
+return AutoTamponneuse
+```
+- **Placer puis souder** : une `WeldConstraint` fige la position **du moment**
+  entre ses deux pièces. Souder d'abord, placer ensuite déplacerait aussi le
+  personnage.
+- `PivotTo` déplace tout le modèle d'un coup, autour de son point de pivot
+  (celui de la `PrimaryPart`). Côté Unity : `transform.SetPositionAndRotation`
+  sur le parent.
+- Les pièces soudées ensemble forment **un seul assemblage** : elles ne se
+  heurtent pas entre elles (le personnage ne cogne pas sa propre voiture).
+- Rangée dans le personnage, la voiture suit sa **propriété réseau** : c'est
+  l'ordinateur du joueur qui la simule, comme le reste de son personnage.
+- Les jambes continuent l'animation de marche dans la voiture : une
+  animation assise en priorité `Action` (partie 13) donne l'air assis.
+
+## 16. Fiabiliser le code : analyse de types et linter
+
+Luau n'a pas d'étape de compilation à lancer soi-même : Studio compile les
+scripts au lancement, et une erreur n'apparaît qu'à ce moment-là (ou dans
+l'Analyse de script). Pour vérifier le code **sur le PC, avant Studio**, deux
+outils de la communauté, installés avec Rokit comme Rojo :
+
+| Outil | Rôle | Côté C# / Unity |
+|---|---|---|
+| **luau-lsp** (`luau-lsp analyze`) | Vérification des **types** et des API Roblox (le plus proche d'un compilateur), **plus** le linter intégré à Luau | Roslyn : compilateur + analyseurs |
+| **selene** | **Linter** : variables inutilisées, code suspect, fonctions obsolètes | Les analyseurs Roslyn / avertissements |
+
+**luau-lsp, c'est quoi exactement ?** Un **serveur de langage** (*Language
+Server*, LSP) : le programme qui donne à un éditeur comme VS Code
+l'autocomplétion, les infobulles et les soulignements d'erreurs (côté Unity :
+OmniSharp / Roslyn derrière Rider ou VS Code). Sa commande `analyze` fait la
+même analyse en ligne de commande. Il contient **deux choses** :
+- le **vérificateur de types** de Luau ;
+- le **linter intégré à Luau** (règles `LocalUnused`, `LocalShadow`,
+  `UnknownGlobal`, `DeprecatedApi`…), le même que la fenêtre **Analyse de
+  script** de Studio.
+
+selene, lui, n'est **qu'un linter**, avec ses propres règles, en partie
+communes (variables inutilisées, masquées) et en partie différentes (règles
+propres à Roblox comme `roblox_incorrect_color3_new_bounds`, complexité des
+fonctions). Les deux se complètent ; `outils/verifier.py` fusionne les
+doublons.
+
+**luau-lsp seul suffirait-il ?** Ses règles se **règlent** (allumer /
+éteindre dans `.luaurc`) mais on ne peut pas en **ajouter**. Test sur des
+erreurs courantes, fichier sans `--!strict` :
+```lua
+local rouge = Color3.new(255, 0, 0)        -- selene : erreur, Color3.new prend 0 à 1 (Color3.fromRGB pour 0-255)
+local taille = UDim2.new(0.5, 0)           -- selene : UDim2.new attend 4 nombres (UDim2.fromScale sinon)
+if a > b then print(1) else print(1) end   -- selene : les deux branches sont identiques
+if a then end                              -- selene : if vide
+```
+luau-lsp ne signale **aucune** des quatre ; selene les trouve toutes. On
+garde donc les deux : selene attrape les pièges propres à Roblox, luau-lsp
+les types et les `require`.
+
+Les deux comprennent le mot-clé `const` (selene 0.31 et suivants).
+
+Non retenu pour ce projet : **StyLua**, un formateur (met en forme le code de
+façon identique partout, comme `dotnet format`).
+
+### Installation (une fois)
+```bash
+cd ~/last-candidate
+rokit add kampfkarren/selene
+rokit add JohnnyMorganz/luau-lsp
+```
+Rokit ajoute chaque outil à `rokit.toml` (version figée, comme pour Rojo) et
+demande de confirmer l'installation d'un outil nouveau.
+
+### Configuration (fichiers à la racine du projet)
+`selene.toml` :
+```toml
+std = "roblox"
+```
+La liste des API Roblox est téléchargée au premier lancement, puis mise à
+jour toute seule (forcer : `selene update-roblox-std`).
+
+Pour luau-lsp, deux fichiers **générés** (à ne pas versionner) :
+```bash
+curl -L -o globalTypes.d.luau https://luau-lsp.pages.dev/type-definitions/globalTypes.None.d.luau
+rojo sourcemap default.project.json --output sourcemap.json
+```
+- `globalTypes.d.luau` : la description de toutes les classes Roblox
+  (`Part`, `Humanoid`…), pour que luau-lsp les connaisse.
+- `sourcemap.json` : le plan « fichier du PC → objet de Studio » de Rojo,
+  pour que luau-lsp comprenne `script.Parent.Cameras.CameraFixe` ou
+  `ReplicatedStorage.Shared.ConfigManche`. À régénérer quand on ajoute ou
+  renomme un fichier.
+
+### Vérifier
+```bash
+selene src
+luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap=sourcemap.json src
+```
+- luau-lsp ne connaît pas la scène : `workspace.Manche2` ou un attribut
+  n'existent pas pour lui. D'où l'intérêt de `FindFirstChild` /
+  `WaitForChild` et des noms rangés dans `Constantes`.
+- Ces outils ne remplacent pas un test dans Studio : ils trouvent les
+  erreurs d'écriture, pas les erreurs de logique.
+
+### Faux positif connu de `rbx_check` : les annotations de type
+Dans une liste de paramètres typés, `rbx_check` lit parfois l'annotation
+comme un appel de méthode : `function lancerElan(racine: BasePart, ...)`
+donne « `BasePart:BasePart n'existe pas` » (constaté le 2027-01-01, quand la
+variable `racine` a déjà un type connu plus haut). Ce n'est **pas** une
+erreur : luau-lsp et selene acceptent le code. Ne pas retirer l'annotation
+pour faire taire `rbx_check`.
+
+### Comment marche un linter, et régler ses règles
+Un **linter** lit le code **sans l'exécuter** et le compare à une liste de
+**règles** : chaque règle repère un motif suspect (variable jamais utilisée,
+variable qui en masque une autre, `if` vide, fonction obsolète…). Il ne
+prouve pas qu'un code est juste : il signale ce qui ressemble souvent à une
+erreur. Côté Unity : les avertissements de Rider / Roslyn (« variable
+assignée mais jamais utilisée »), qu'on règle dans un `.editorconfig`.
+
+**Documentation de selene** : <https://kampfkarren.github.io/selene/>
+(configuration : <https://kampfkarren.github.io/selene/usage/configuration.html> ;
+une règle : `https://kampfkarren.github.io/selene/lints/<nom>.html`, par
+exemple <https://kampfkarren.github.io/selene/lints/shadowing.html>).
+
+**Régler selene** dans `selene.toml`, section **`[lints]`** :
+```toml
+std = "roblox"
+
+[lints]
+unused_variable = "warn"              # "allow" (éteinte), "warn" (avertissement), "deny" (erreur)
+shadowing = "deny"                    # une variable qui en masque une autre devient une erreur
+high_cyclomatic_complexity = "warn"   # éteinte par défaut : fonctions trop compliquées
+
+[config]
+high_cyclomatic_complexity = { maximum_complexity = 15 }   # option propre à une règle
+```
+- Chaque règle a un **nom** (celui affiché entre crochets :
+  `warning[unused_variable]`) et un **niveau**. L'ancienne écriture `[rules]`
+  marche aussi, mais la documentation utilise `[lints]`.
+- ⚠️ selene **ne signale pas** un nom de règle inconnu : une faute de frappe
+  (`if_same_cond` au lieu de `ifs_same_cond`) est ignorée sans message.
+  Vérifier le nom sur la page de la règle.
+
+**Les règles du projet** (`selene.toml`) : toutes écrites avec un niveau
+explicite.
+- **`deny` (erreur)**, presque toujours un vrai bug :
+  - `constant_table_comparison`, `divide_by_zero`, `duplicate_keys` ;
+  - `if_same_then_else`, `ifs_same_cond` ;
+  - `incorrect_standard_library_use`, `mismatched_arg_count`,
+    `type_check_inside_call`, `unbalanced_assignments` ;
+  - `roblox_incorrect_color3_new_bounds`, `roblox_incorrect_roact_usage` ;
+  - `suspicious_reverse_loop`, `undefined_variable`.
+- **`warn` (avertissement)**, à examiner, parfois voulu :
+  - `deprecated`, `empty_if`, `empty_loop`, `global_usage` ;
+  - `high_cyclomatic_complexity` (seuil par défaut 40), `manual_table_clone`,
+    `mixed_table`, `multiple_statements`, `parenthese_conditions` ;
+  - `restricted_module_paths` (aucun chemin interdit défini pour l'instant) ;
+  - `roblox_manual_fromscale_or_fromoffset`, `roblox_suspicious_udim2_new` ;
+  - `shadowing`, `unscoped_variables`, `unused_variable`.
+
+Avec `rbx_verifier` / `outils/verifier.py`, un `deny` compte comme **erreur**
+(l'agent doit le corriger) et un `warn` comme avertissement.
+- **Exception ponctuelle**, dans le code : `-- selene: allow(shadowing)` juste
+  au-dessus d'une ligne ne vérifie plus cette règle pour l'instruction qui
+  suit ; `--# selene: allow(shadowing)` en tête de fichier, pour tout le
+  fichier. À réserver aux cas vraiment voulus.
+
+**luau-lsp a ses propres règles** (`LocalUnused`, `LocalShadow`,
+`ImportUnused`…), qui recoupent celles de selene. Elles se règlent dans un
+fichier **`.luaurc`** (JSON) à la racine du projet, valable pour tous les
+fichiers en dessous :
+```json
+{
+	"lint": { "LocalShadow": false }
+}
+```
+ou fichier par fichier avec `--!nolint LocalShadow` en première ligne. Le
+commentaire `-- selene: allow(...)` n'a **aucun effet** sur luau-lsp : pour
+faire taire une règle commune, il faut l'éteindre des deux côtés.
+
+### Une règle « perso » : interdire `WaitForChild` sans délai ?
+**Pas dans selene** : ses règles sont écrites en **Rust**, dans le code de
+selene lui-même. Pas de système de plugins ni de règles en Lua ; en ajouter
+une demande de modifier selene et de le recompiler.
+
+Contourner par la bibliothèque standard (rendre le 2ᵉ argument obligatoire
+dans un fichier `std` personnalisé) ne marche pas non plus en pratique : dans
+la bibliothèque Roblox de selene (`~/.cache/selene/roblox.yml`), un objet
+quelconque (`Instance`) accepte **n'importe quel appel** sans vérification.
+selene ne sait pas que `ReplicatedStorage` ou `personnage` est un objet
+Roblox précis, donc il ne regarderait presque aucun `WaitForChild`.
+
+**La solution : une vérification maison dans `outils/verifier.py`**, qui
+cherche les appels `:WaitForChild(...)` à un seul argument. C'est notre
+script : on peut y ajouter les règles propres au projet.
+
+### Ses propres règles : un script de vérification maison
+Rien n'empêche d'écrire ses propres vérifications : c'est même la façon
+normale d'avoir des règles propres au projet quand le linter ne les permet
+pas. Le bon endroit est `outils/verifier.py`, déjà lancé par
+`rbx_verifier` : chaque nouvelle règle est alors vue par l'agent sans rien
+changer d'autre.
+
+Principe : une fonction par règle, qui lit les fichiers `.luau` et renvoie
+ses problèmes **au même format** que selene et luau-lsp (fichier, ligne,
+colonne, gravité, source, message), puis on l'ajoute à la fusion :
+```python
+def regles_projet(cibles):
+    resultats = []
+    for fichier in fichiers_luau(cibles):          # parcourt les .luau des cibles
+        for numero, ligne in enumerate(open(fichier, encoding="utf-8"), start=1):
+            if "verifier: allow(attente_sans_delai)" in ligne:
+                continue                           # exception voulue
+            m = re.search(r":WaitForChild\(\s*[^,()]*\)", ligne)
+            if m:
+                resultats.append((relatif(fichier), numero, m.start() + 1, "avertissement",
+                                  "projet attente_sans_delai",
+                                  "WaitForChild sans délai : ajouter un délai, ex. WaitForChild(\"Nom\", 5)"))
+    return resultats
+
+# dans main() :
+tous = fusionner([luau, selene, regles_projet(cibles)])
+```
+**Limite** : une règle par **expression régulière** lit le texte ligne par
+ligne, sans comprendre le code. Elle se trompe sur un appel coupé sur
+plusieurs lignes, ou sur un `WaitForChild(` écrit dans un commentaire ou un
+texte. Suffisant pour des règles simples, avec un commentaire d'exception
+pour les faux positifs. Pour des règles qui demandent de comprendre la
+structure du code, il faudrait un vrai analyseur Luau (par exemple écrire la
+règle en Rust dans selene, ou passer par une bibliothèque qui lit l'arbre
+syntaxique) : beaucoup plus de travail.
+
+Idées de règles maison pour le projet :
+- `WaitForChild` sans délai (avertissement) ;
+- `wait(`, `spawn(`, `delay(` (obsolètes : `task.wait`…) — déjà couvert par
+  `rbx_check` et la règle selene `deprecated` ;
+- un nom de la scène écrit en texte (`"Configuration"`, `"Manche"`) au lieu
+  de passer par `Constantes`.
+
+### Tout vérifier d'un coup : `outils/verifier.py`
+```bash
+python3 outils/verifier.py
+```
+Sans argument, vérifie tout `src/` ; sinon, donner un fichier ou un dossier
+(`python3 outils/verifier.py src/client`). Le script régénère
+`sourcemap.json`, lance selene et luau-lsp, fusionne leurs résultats (un même
+problème vu par les deux n'apparaît qu'une fois) et affiche un résumé court :
+```
+✗ 1 erreur(s), 1 avertissement(s) (selene + luau-lsp)
+- erreur src/shared/ConfigManche.luau:16:63 [luau-lsp TypeError + selene undefined_variable] Unknown global 'Constantes'; ...
+```
+Il ne montre que les fichiers demandés (luau-lsp analyse aussi les modules
+chargés : leurs problèmes sont comptés à part, « ignoré(s) »). Code de sortie
+0 sans erreur, 1 avec erreurs.
+
+**Pour l'agent local** : le serveur MCP `rbx` (`~/roblox/rbx-api`) a un outil
+**`rbx_verifier(path)`** qui lance ce script (chemin absolu). La méthode de
+`.agent/AGENT.md` l'impose après `rbx_check`.
+
+**Mode de vérification et nouveau solveur de types** : sans `--!strict` en tête
+de fichier, luau-lsp (nouveau solveur, par défaut depuis 1.71) ne signale
+presque que les variables inconnues ou inutilisées et les `require`
+introuvables. Les vraies erreurs de types (`local x: number = "a"`) ne
+ressortent qu'en `--!strict`. Les fautes de nom d'API (`part.Anchord`) sont
+trouvées par `rbx_check` dans tous les cas.
+
+Dans un éditeur (VS Code) : extensions *Luau Language Server* et *selene*, pour voir les mêmes erreurs en direct pendant la frappe.
+
 ---
 
 ## Annexe : questions posées
@@ -2801,3 +4088,37 @@ vérifier dans l'Assistant de la version installée.
 | Un event pour demander l'animation (danse) d'un personnage ?     | Partie 13    |
 | Exemple : récupérer le Humanoid et faire PlayEmote("dance")     | Partie 13    |
 | PlayEmote("dance") ne marche pas : pourquoi ?                    | Partie 13    |
+| Manche 4 : faire s'affronter les joueurs en auto-tamponneuses (abandonné) | Partie 15 |
+| Un prefab d'auto-tamponneuse tout fait dans Roblox ?             | Partie 15    |
+| Peut-on typer les variables en Luau ?                            | Partie 11    |
+| Regrouper les constantes dans un seul endroit ?                  | Partie 11    |
+| Un seul script client et un seul script serveur, le reste en modules ? | Partie 11 |
+| Faire les require dans le script principal et passer les modules en paramètres ? | Partie 11 |
+| Ajouter un « compilateur » et un linter au projet : quelles commandes ? (StyLua non retenu) | Partie 16 |
+| Faire utiliser selene et luau-lsp par l'agent local (rbx_verifier) | Partie 16 |
+| Comment marche un linter ? Personnaliser les règles              | Partie 16    |
+| luau-lsp, c'est un linter ?                                      | Partie 16    |
+| Si on règle les règles de luau-lsp, a-t-on besoin de selene ?   | Partie 16    |
+| URL de la doc selene ; règles activées dans selene.toml          | Partie 16    |
+| `PostSimulation:Connect` jamais atteint dans GestionnaireJeu    | Partie 11    |
+| Une règle selene perso pour interdire WaitForChild sans délai ?  | Partie 16    |
+| Dans un module, la « classe » construite n'a pas de type ?        | Partie 11    |
+| Rendre le type d'une classe visible dans les autres modules      | Partie 11    |
+| Une classe singleton qui n'est pas dans un module ?              | Partie 11    |
+| Il y a de l'héritage en Luau ?                                   | Partie 11    |
+| Ça marcherait de passer les modules en classes ?                 | Partie 11    |
+| Rester en module : comment typer le module et ses utilisateurs ? | Partie 11    |
+| Définir la signature (le type) directement dans le module ?      | Partie 11    |
+| Exemple : caméras typées avec typeof, utilisées dans GestionnaireJeu | Partie 11 |
+| `Players: Players` : un alias créé avec type ?                  | Partie 11    |
+| Déclarer le type ailleurs ou dans le module, sans alias ?        | Partie 11    |
+| `local X: CameraFixe = require(...)` en une ligne ?             | Partie 11    |
+| Utiliser des animations Mixamo dans Roblox                       | Partie 14    |
+| Prendre des animations dans la Boutique des créateurs (store) ?  | Partie 13    |
+| Ajouter son propre script de vérification (règles maison) ?      | Partie 16    |
+| Je m'assois dans l'auto-tamponneuse sans script : pourquoi ?     | Partie 15    |
+| Le comportement assis vient-il de la WeldConstraint ?            | Partie 15    |
+| Retrouver le déplacement avec le personnage attaché à l'auto     | Partie 15    |
+| Manche 4 sans auto-tamponneuse : dash avec temps de recharge     | Partie 15    |
+| Le script complet du dash (client + serveur)                     | Partie 15    |
+| rbx_check signale `BasePart:BasePart` sur un paramètre typé     | Partie 16    |

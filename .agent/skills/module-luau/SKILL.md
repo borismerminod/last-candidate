@@ -1,6 +1,6 @@
 ---
 name: module-luau
-description: À lire avant d'écrire un module Luau pour ce projet Roblox. S'applique dès qu'on demande un nouveau module (factorisation de chargement de configuration, camera, réglages, etc.).
+description: À lire avant d'écrire un module Luau pour ce projet Roblox. S'applique dès qu'on demande un nouveau module (factorisation de chargement de configuration, camera, réglages, etc.). Déclenché soit par l'utilisateur qui explique son plan d'implémentation, soit par l'agent à la suite du skill plannifier-module (plan validé dans .agent/plan).
 user-invocable: true
 ---
 
@@ -10,7 +10,10 @@ Ce skill décrit comment écrire un module Luau dans ce projet. Le modèle de r�
 
 ## Conditions préalables obligatoires
 
-1. **Le plan d'implémentation doit avoir été reçu au préalable.** Ne commence pas à écrire le module tant que l'utilisateur ne t'a pas fourni son plan d'implémentation (ce que fait le module, ses attributs, ses méthodes, les API Roblox utilisées). S'il manque des informations, demande-les avant d'écrire.
+1. **Le plan d'implémentation doit avoir été reçu au préalable**, sous l'une de ces deux formes :
+   - fourni directement par l'utilisateur dans son prompt ;
+   - rédigé par l'agent via le skill `plannifier-module` et **validé par l'utilisateur** (plan stocké dans `.agent/plan/<NomDuModule>.md`).
+   Ne commence pas à écrire le module tant que le plan n'existe pas et n'est pas validé. S'il manque des informations, demande-les avant d'écrire.
 2. Respecte les règles Roblox de `.agent/AGENT.md` (vérification des API avec `rbx_lookup`, `rbx_check` obligatoire, réponse courte, etc.).
 
 ## Emplacement et nom du fichier
@@ -68,6 +71,13 @@ Points à respecter :
 
 ## Avant de terminer
 
-- Passer le fichier écrit par `rbx_check` et corriger jusqu'à `✓` (voir `.agent/AGENT.md`).
+- Passer le fichier écrit par `rbx_check` puis par `rbx_verifier` (chemin absolu) et corriger jusqu'à `✓` pour les deux (voir `.agent/AGENT.md`).
 - Créer uniquement le fichier demandé.
-- Réponse courte : chemin du fichier, une ou deux phrases, puis le résultat de `rbx_check`.
+- Réponse courte : chemin du fichier, une ou deux phrases, puis le résultat de `rbx_check` et de `rbx_verifier`.
+
+## Étape suivante obligatoire : commenter le module
+
+Une fois le module écrit et validé par `rbx_check` et `rbx_verifier` :
+
+1. Lancer la commande `/compact` en laissant une note indiquant que **l'étape qui suit est l'application du skill `commenter-code` au module `src/shared/<NomDuModule>.luau`** (cette commande est tapée par l'utilisateur ; la lui demander).
+2. Ensuite appeler le skill `commenter-code` (`.agent/skills/commenter-code/SKILL.md`) en lui indiquant précisément quel module commenter (`src/shared/<NomDuModule>.luau`).

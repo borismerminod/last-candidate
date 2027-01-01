@@ -14,7 +14,9 @@ Jeu Roblox : battle royale satirique sur le recrutement (16 joueurs, 4 manches
 | `src/client/`          | Scripts joueur → `StarterPlayer > StarterPlayerScripts > Client`     |
 | `src/shared/`          | Modules partagés → `ReplicatedStorage > Shared`                      |
 | `default.project.json` | Plan de synchro Rojo                                                 |
-| `rokit.toml`           | Version de Rojo (7.7.1, installé avec Rokit)                         |
+| `rokit.toml`           | Outils installés avec Rokit : Rojo 7.7.1, selene, luau-lsp           |
+| `selene.toml`          | Configuration du linter selene (`std = "roblox"`)                    |
+| `outils/verifier.py`   | Vérifie `src/` avec selene + luau-lsp (`python3 outils/verifier.py`) |
 
 ### Documents (`document/`)
 - `GAME_CONCEPT.md` : concept de référence. À lire avant de concevoir ou coder

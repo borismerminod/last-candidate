@@ -42,7 +42,7 @@ Manche 2 – L'entretien RH        (reproduction d'actions)    → élimination 
 Manche 3 – Le test technique     (parcours d'obstacles)      → élimination des derniers
    │
    ▼
-Manche 4 – L'entretien avec le boss (auto-tamponneuses)      → dernier debout
+Manche 4 – L'entretien avec le boss (sumo au dash)           → dernier debout
    │
    ▼
 1 gagnant : il décroche le poste !
@@ -143,14 +143,13 @@ Position neutre : debout, en idle.
 
 **Thème :** l'entretien final, où tous les coups sont permis.
 **Objectif :** être le dernier candidat encore en jeu.
-**Mécanique principale :** sumo / arène en auto-tamponneuses.
+**Mécanique principale :** sumo / arène : les candidats se poussent à coups de dash.
 
 **Déroulement**
-1. Les candidats restants sont transformés en **auto-tamponneuses**.
-2. Ils sont placés sur une **plateforme circulaire suspendue au-dessus d'un bassin de lave**.
-3. Ils peuvent se déplacer et déclencher un **dash** (avec temps de recharge) pour percuter leurs adversaires et les éjecter ; un dash raté peut emporter son auteur dans le vide (voir `3C.md`).
-4. Tout joueur qui tombe dans la lave est éliminé.
-5. Le dernier candidat encore sur la plateforme remporte la partie.
+1. Les candidats restants sont placés sur une **plateforme circulaire suspendue au-dessus d'un bassin de lave**.
+2. Ils se déplacent à pied et peuvent déclencher un **dash** (avec temps de recharge) pour percuter leurs adversaires et les éjecter ; un dash raté peut emporter son auteur dans le vide (voir `3C.md`).
+3. Tout joueur qui tombe dans la lave est éliminé.
+4. Le dernier candidat encore sur la plateforme remporte la partie.
 
 ---
 
@@ -181,6 +180,6 @@ Il doit survivre aux trois premières étapes du recrutement, puis remporter l'a
 - **Détection des actions** en manche 2 (comment le serveur valide qu'une action a été correctement reproduite).
 - **Mesure de la progression** en manche 3 (checkpoints, distance, etc.) et montant du bonus d'arrivée.
 - **Gestion des égalités** au moment des éliminations.
-- **Contrôles des auto-tamponneuses** en manche 4 (accélération, boost, cooldown) et éventuel rétrécissement de la plateforme pour éviter les parties trop longues.
+- **Réglages du dash** en manche 4 (vitesse, durée, temps de recharge, force de poussée) et éventuel rétrécissement de la plateforme pour éviter les parties trop longues.
 - **Expérience des joueurs éliminés** : mode spectateur, retour au lobby, etc.
 - **Lobby / matchmaking** : que se passe-t-il s'il y a moins de 16 joueurs ?

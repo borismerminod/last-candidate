@@ -1,65 +1,53 @@
+--!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ConfigManche = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ConfigManche"))
+local Constantes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constantes"))
 
+local DEFAUTS: {[string]: any} = Constantes.DEFAUTS_REGLAGES_PERSONNAGE :: {[string]: any}
 
-local CONF_PERSO = "ReglagesPersonnage"
-local CONF_VITESSE_MARCHE = "VitesseMarche"
-local CONF_HAUTEUR_SAUT = "HauteurSaut"
-local CONF_AVANCE_GD = "AvanceGaucheDroite"
-local CONF_AVANCE_AV_AR = "AvanceAvantArriere"
-
-local DEFAUTS = {
-	VitesseMarche = 16,
-	HauteurSaut = 0,
-	AvanceGaucheDroite = true,
-	AvanceAvantArriere = true,
-}
-
-local parametres = nil
+local parametres: {[string]: any}? = nil
 
 local ReglagesPersonnage = {}
 
 -- Initialise les paramètres de réglage s'ils ne l'ont pas encore été.
 -- Charge la configuration ReglagesPersonnage de la manche via ConfigManche.
 -- Repart des valeurs par défaut puis n'applique que les valeurs reçues dont le type correspond.
-local function garantirParametres()
+local function garantirParametres(): {[string]: any}
 	if parametres ~= nil then
-		return
+		return parametres
 	end
 
-	parametres = table.clone(DEFAUTS)
-	local attributs = ConfigManche.chargerConfiguration(CONF_PERSO)
+	local nouveau: {[string]: any} = table.clone(DEFAUTS)
+	local attributs: {[string]: any}? = ConfigManche.chargerConfiguration(Constantes.NOM_REGLAGES_PERSONNAGE)
 	if attributs then
-		for nom, valeur in attributs do
+		for nom: string, valeur: any in attributs do
 			if DEFAUTS[nom] ~= nil and typeof(valeur) == typeof(DEFAUTS[nom]) then
-				parametres[nom] = valeur
+				nouveau[nom] = valeur
 			end
 		end
 	end
+	parametres = nouveau
+	return nouveau
 end
 
 -- Retourne la vitesse de marche configurée pour la manche en cours.
-function ReglagesPersonnage.obtenirVitesseMarche()
-	garantirParametres()
-	return parametres.VitesseMarche
+function ReglagesPersonnage.obtenirVitesseMarche(): number
+	return garantirParametres().VitesseMarche
 end
 
 -- Retourne la hauteur de saut configurée pour la manche en cours.
-function ReglagesPersonnage.obtenirHauteurSaut()
-	garantirParametres()
-	return parametres.HauteurSaut
+function ReglagesPersonnage.obtenirHauteurSaut(): number
+	return garantirParametres().HauteurSaut
 end
 
 -- Indique si l'avance gauche/droite est autorisée par la manche en cours.
-function ReglagesPersonnage.obtenirAvanceGaucheDroite()
-	garantirParametres()
-	return parametres.AvanceGaucheDroite
+function ReglagesPersonnage.obtenirAvanceGaucheDroite(): boolean
+	return garantirParametres().AvanceGaucheDroite
 end
 
 -- Indique si l'avance avant/arrière est autorisée par la manche en cours.
-function ReglagesPersonnage.obtenirAvanceAvantArriere()
-	garantirParametres()
-	return parametres.AvanceAvantArriere
+function ReglagesPersonnage.obtenirAvanceAvantArriere(): boolean
+	return garantirParametres().AvanceAvantArriere
 end
 
 -- Applique les réglages au personnage donné.
@@ -67,14 +55,14 @@ end
 -- Pose les autorisations d'axes (AvanceGaucheDroite, AvanceAvantArriere) en attributs du personnage.
 -- Récupère le Humanoid (5 s d'attente) et y applique WalkSpeed et le réglage de saut.
 -- Saut impossible (hauteur 0) : UseJumpPower désactivé et JumpHeight remis à 0.
-function ReglagesPersonnage.appliquer(personnage)
-	local vitesseMarche = ReglagesPersonnage.obtenirVitesseMarche()
-	local hauteurSaut = ReglagesPersonnage.obtenirHauteurSaut()
+function ReglagesPersonnage.appliquer(personnage: Model): ()
+	local vitesseMarche: number = ReglagesPersonnage.obtenirVitesseMarche()
+	local hauteurSaut: number = ReglagesPersonnage.obtenirHauteurSaut()
 
-	--personnage:SetAttribute(CONF_AVANCE_GD, ReglagesPersonnage.obtenirAvanceGaucheDroite())
-	--personnage:SetAttribute(CONF_AVANCE_AV_AR, ReglagesPersonnage.obtenirAvanceAvantArriere())
+	--personnage:SetAttribute(Constantes.ATTRIBUT_AVANCE_GAUCHE_DROITE, ReglagesPersonnage.obtenirAvanceGaucheDroite())
+	--personnage:SetAttribute(Constantes.ATTRIBUT_AVANCE_AVANT_ARRIERE, ReglagesPersonnage.obtenirAvanceAvantArriere())
 
-	local humanoid = personnage:WaitForChild("Humanoid", 5)
+	local humanoid: Humanoid? = personnage:WaitForChild(Constantes.NOM_HUMANOID, 5) :: Humanoid?
 	if humanoid == nil then
 		warn(`[ReglagesPersonnage] Humanoid introuvable dans le personnage de {personnage.Name}`)
 		return
