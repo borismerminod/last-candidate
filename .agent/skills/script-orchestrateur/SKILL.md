@@ -86,5 +86,4 @@ Les scripts évoluent beaucoup. Lorsqu'un nouveau module est ajouté ou qu'un mo
 
 Une fois le script écrit et validé par `rbx_check` et `rbx_verifier` :
 
-1. Lancer la commande `/compact` en laissant une note indiquant que **l'étape qui suit est l'application du skill `commenter-code` au script `<src/client|src/server>/<NomDuScript>`** (cette commande est tapée par l'utilisateur ; la lui demander).
-2. Ensuite appeler le skill `commenter-code` (`.agent/skills/commenter-code/SKILL.md`) en lui indiquant précisément quel script commenter.
+Appeler le skill `commenter-code` (`.agent/skills/commenter-code/SKILL.md`) en lui indiquant précisément quel script commenter.

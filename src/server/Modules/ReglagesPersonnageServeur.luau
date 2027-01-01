@@ -7,7 +7,7 @@ local DEFAUTS: {[string]: any} = Constantes.DEFAUTS_REGLAGES_PERSONNAGE :: {[str
 
 local parametres: {[string]: any}? = nil
 
-local ReglagesPersonnage = {}
+local ReglagesPersonnageServeur = {}
 
 -- Initialise les paramètres de réglage s'ils ne l'ont pas encore été.
 -- Charge la configuration ReglagesPersonnage de la manche via ConfigManche.
@@ -31,22 +31,22 @@ local function garantirParametres(): {[string]: any}
 end
 
 -- Retourne la vitesse de marche configurée pour la manche en cours.
-function ReglagesPersonnage.obtenirVitesseMarche(): number
+function ReglagesPersonnageServeur.obtenirVitesseMarche(): number
 	return garantirParametres().VitesseMarche
 end
 
 -- Retourne la hauteur de saut configurée pour la manche en cours.
-function ReglagesPersonnage.obtenirHauteurSaut(): number
+function ReglagesPersonnageServeur.obtenirHauteurSaut(): number
 	return garantirParametres().HauteurSaut
 end
 
 -- Indique si l'avance gauche/droite est autorisée par la manche en cours.
-function ReglagesPersonnage.obtenirAvanceGaucheDroite(): boolean
+function ReglagesPersonnageServeur.obtenirAvanceGaucheDroite(): boolean
 	return garantirParametres().AvanceGaucheDroite
 end
 
 -- Indique si l'avance avant/arrière est autorisée par la manche en cours.
-function ReglagesPersonnage.obtenirAvanceAvantArriere(): boolean
+function ReglagesPersonnageServeur.obtenirAvanceAvantArriere(): boolean
 	return garantirParametres().AvanceAvantArriere
 end
 
@@ -55,16 +55,16 @@ end
 -- Pose les autorisations d'axes (AvanceGaucheDroite, AvanceAvantArriere) en attributs du personnage.
 -- Récupère le Humanoid (5 s d'attente) et y applique WalkSpeed et le réglage de saut.
 -- Saut impossible (hauteur 0) : UseJumpPower désactivé et JumpHeight remis à 0.
-function ReglagesPersonnage.appliquer(personnage: Model): ()
-	local vitesseMarche: number = ReglagesPersonnage.obtenirVitesseMarche()
-	local hauteurSaut: number = ReglagesPersonnage.obtenirHauteurSaut()
+function ReglagesPersonnageServeur.appliquer(personnage: Model): ()
+	local vitesseMarche: number = ReglagesPersonnageServeur.obtenirVitesseMarche()
+	local hauteurSaut: number = ReglagesPersonnageServeur.obtenirHauteurSaut()
 
-	--personnage:SetAttribute(Constantes.ATTRIBUT_AVANCE_GAUCHE_DROITE, ReglagesPersonnage.obtenirAvanceGaucheDroite())
-	--personnage:SetAttribute(Constantes.ATTRIBUT_AVANCE_AVANT_ARRIERE, ReglagesPersonnage.obtenirAvanceAvantArriere())
+	--personnage:SetAttribute(Constantes.ATTRIBUT_AVANCE_GAUCHE_DROITE, ReglagesPersonnageServeur.obtenirAvanceGaucheDroite())
+	--personnage:SetAttribute(Constantes.ATTRIBUT_AVANCE_AVANT_ARRIERE, ReglagesPersonnageServeur.obtenirAvanceAvantArriere())
 
 	local humanoid: Humanoid? = personnage:WaitForChild(Constantes.NOM_HUMANOID, 5) :: Humanoid?
 	if humanoid == nil then
-		warn(`[ReglagesPersonnage] Humanoid introuvable dans le personnage de {personnage.Name}`)
+		warn(`[ReglagesPersonnageServeur] Humanoid introuvable dans le personnage de {personnage.Name}`)
 		return
 	end
 
@@ -78,4 +78,4 @@ function ReglagesPersonnage.appliquer(personnage: Model): ()
 	end
 end
 
-return ReglagesPersonnage
+return ReglagesPersonnageServeur

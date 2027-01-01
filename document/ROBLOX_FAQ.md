@@ -823,6 +823,10 @@ Les noms des objets et des propriétés (`Workspace`, `StarterPlayer`,
 `WalkSpeed`, `Humanoid`…) et le code restent en anglais dans toutes les
 langues.
 
+Vocabulaire du code, en anglais : **module** se dit aussi **module**
+(l'objet Roblox : **`ModuleScript`**) ; script serveur = **`Script`** ;
+script client = **`LocalScript`**.
+
 ### Se déplacer dans la scène (caméra de Studio)
 Cliquer d'abord dans la vue 3D pour qu'elle ait le focus.
 
@@ -1810,8 +1814,8 @@ type Camera = {
 }
 
 local cameras: { Camera } = {
-	require(script.Parent.Cameras.CameraMobile),
-	require(script.Parent.Cameras.CameraFixe),
+	require(script.Parent.Modules.Cameras.CameraMobile),
+	require(script.Parent.Modules.Cameras.CameraFixe),
 }
 ```
 - `--!strict` en **première ligne** active la vérification stricte du
@@ -1913,7 +1917,7 @@ C#, c'est l'inverse (typage par nom : une classe = un type).
 **Module « singleton »** (une seule table, comme `CameraFixe`) : le type est
 déduit tout seul. Pour l'utiliser ailleurs, `typeof` (version « types ») :
 ```lua
-local CameraFixe = require(script.Parent.Cameras.CameraFixe)
+local CameraFixe = require(script.Parent.Modules.Cameras.CameraFixe)
 type TypeCameraFixe = typeof(CameraFixe)   -- { configurer: (...) -> (), demarrer: () -> (), ... }
 ```
 
@@ -2099,7 +2103,7 @@ Testé avec luau-lsp : mêmes erreurs signalées qu'avec `Types.luau`.
 | Pour s'en servir | `require` du module, même juste pour le type | `require` de `Types`, qui ne charge rien |
 | Risque | `require` croisés si deux modules se typent l'un l'autre | Aucun |
 
-**Exemple dans le projet** : `src/client/Cameras/CameraFixe.luau` et
+**Exemple dans le projet** : `src/client/Modules/Cameras/CameraFixe.luau` et
 `CameraMobile.luau` (en `--!strict`, signatures typées,
 `export type CameraFixe = typeof(CameraFixe)` à la fin), utilisés dans
 `src/client/GestionnaireJeu.client.luau` :
@@ -2139,7 +2143,7 @@ cameraChoisie.configurer(reglages)               -- accepté : les deux ont conf
      ```
      ```lua
      local Types = require(ReplicatedStorage.Shared.Types)
-     local CameraFixe: Types.CameraFixe = require(script.Parent.Cameras.CameraFixe)
+     local CameraFixe: Types.CameraFixe = require(script.Parent.Modules.Cameras.CameraFixe)
      ```
      Testé avec luau-lsp : si le module oublie une fonction de l'interface,
      la ligne du `require` est signalée. L'annotation **vérifie** donc que le
@@ -2303,6 +2307,23 @@ compteur.
 - Le type décrit **ce qu'on promet** ; rien ne vérifie automatiquement que la
   classe le respecte (ajouter une méthode au type sans l'écrire dans la
   classe ne sera vu qu'à l'appel).
+
+### Vrai ou faux en Luau : `0` est vrai
+En Luau, **seuls `false` et `nil` sont faux**. Tout le reste est vrai, y
+compris **`0`** et le texte vide `""` (différent de C#, où `if (0)` ne compile
+pas, et de JavaScript, où `0` est faux).
+```lua
+if 0 then print("affiché !") end           -- 0 est vrai
+local actif = reglages:GetAttribute("UtiliserDash")
+if actif then ... end                      -- vrai aussi si l'attribut vaut 0
+if actif == true then ... end              -- vrai seulement pour la case cochée
+```
+Pour un réglage oui / non, créer l'attribut en **booléen** (case à cocher)
+et tester `== true`. Un attribut créé en nombre (`1` / `0`) serait toujours
+« vrai » avec un simple `if`.
+
+Et `if x ~= nil and x then` s'écrit simplement `if x then` : `nil` est déjà
+faux.
 
 ### Regrouper les constantes dans un seul module
 Un `const` (ou un `local`) n'existe que dans son fichier : les mêmes noms
@@ -2720,6 +2741,14 @@ requested type`** (source *Studio*)
 Une ressource (image, son, accessoire d'avatar…) chargée avec un mauvais type,
 souvent par Studio lui-même ou un élément de l'avatar. Si l'identifiant
 n'apparaît nulle part dans nos scripts ni dans la scène, l'ignorer.
+
+Cas vécu (2027-01-01) : « je ne charge plus ma manche 4 » avec ce message
+(`rbxassetid://203785492`, absent de la scène). Le message n'y était pour
+rien : `GestionnaireJeu.client.luau` contenait une faute de frappe (`endd`
+au lieu de `end`). **Une erreur de syntaxe empêche tout le script de
+démarrer** : ni caméra, ni interface, ni dash. Dans la Sortie, chercher le
+message **rouge** qui porte le nom du script et un numéro de ligne, et lancer
+`python3 outils/verifier.py` : il la trouve avant Studio.
 
 **`Hello world!`** venant d'un script nommé `Script` : script créé dans Studio
 avec `+`, qui contient ce `print` par défaut. Le retrouver dans l'Explorateur
@@ -3494,6 +3523,48 @@ ContextActionService:BindAction("Dash", dasher, true, Enum.KeyCode.Space, Enum.K
   le placer à droite, à la place du bouton de saut.
 - Ne relier l'action qu'en manche 4 (`UnbindAction("Dash")` sinon).
 
+### `AssemblyLinearVelocity` ou `LinearVelocity` ?
+
+| | `AssemblyLinearVelocity` | `LinearVelocity` |
+|---|---|---|
+| Nature | Une **propriété** d'une pièce : la vitesse actuelle de son assemblage | Un **objet** (une contrainte) qu'on ajoute, relié par un `Attachment` |
+| Effet | **Une seule fois** : on change la vitesse à cet instant, puis la physique reprend la main | **À chaque pas de physique** : pousse pour **maintenir** la vitesse voulue, tant qu'il existe |
+| Sur un personnage | Le `Humanoid` ramène la vitesse à la marche en quelques images : un dash très court | Tient tête au `Humanoid` pendant toute la durée voulue |
+| Durée | Aucune | Jusqu'à `Destroy()` (ou `Enabled = false`) |
+| Côté Unity | `rb.velocity = v` une fois | `rb.velocity = v` dans chaque `FixedUpdate`, ou un moteur |
+| Réseau | **Non répliquée** : posée par le serveur sur un personnage de joueur, elle est sans effet | L'objet est répliqué : posé par le serveur, appliqué par l'ordinateur du joueur |
+
+Pour le dash, `LinearVelocity` : l'élan dure exactement `DUREE`.
+
+**Garder la gravité pendant le dash** : en mode `Vector` (par défaut avec
+`VectorVelocity`), la vitesse verticale est aussi imposée (à 0 pour un dash
+à plat : on ne tombe pas pendant le dash). Pour ne contrôler que le plan
+horizontal, mode **`Plane`** :
+```lua
+elan.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+elan.PrimaryTangentAxis = Vector3.xAxis      -- axe X du monde
+elan.SecondaryTangentAxis = Vector3.zAxis    -- axe Z du monde
+elan.PlaneVelocity = Vector2.new(direction.X, direction.Z) * VITESSE
+```
+La vitesse verticale reste alors libre : un dash au-dessus du vide fait
+tomber tout de suite.
+
+### `LinearVelocity` : côté client ou côté serveur ?
+Les deux marchent ; ce qui compte, c'est **quel ordinateur simule la pièce**
+(son propriétaire réseau, partie 9). Pour un personnage de joueur, c'est
+**l'ordinateur de ce joueur**.
+
+| Cas | Où créer la `LinearVelocity` | Pourquoi |
+|---|---|---|
+| **Son propre dash** | **Client** | Effet immédiat, sans aller-retour réseau. L'objet reste sur ce client (pas répliqué), mais le **mouvement** l'est : les autres voient le dash |
+| **Pousser un autre joueur** | **Serveur** | Un client ne peut rien poser sur le personnage d'un autre ; l'objet créé par le serveur est répliqué, et c'est l'ordinateur de la cible qui l'applique |
+| Son propre dash, créé par le serveur | Possible, déconseillé | Décalage : le serveur reçoit la demande, crée l'objet, qui revient au client. Le dash part avec du retard |
+
+Triche : un joueur contrôle déjà la physique de son propre personnage, donc
+faire le dash côté client n'ouvre pas de nouvelle triche. Ce qui doit être
+vérifié par le serveur, c'est ce qui touche **les autres** : la poussée (et
+sa recharge).
+
 ### Étape 3 : la poussée du dash (serveur) — à prototyper en premier
 Problème (partie 9, *network ownership*) : la **cible** est simulée par
 **son propre** ordinateur. Si l'auteur du dash la pousse de son côté, la
@@ -3533,26 +3604,56 @@ plus doux.
 que soit la masse du personnage. Un grand avatar (Rthro) est donc éjecté
 aussi loin qu'un petit : pas besoin de corps de même poids pour tous.
 
-### Le dash complet : deux modules
-Version complète écrite dans la conversation du 2027-01-01 (vérifiée avec
-luau-lsp en `--!strict` et selene) :
-- **`src/client/Dash.luau`** : `Dash.demarrer()` relie `Espace`, `A` et un
-  bouton tactile (`BindAction` + `SetTitle`), vérifie la recharge avec
-  `os.clock()`, lance l'élan (`LinearVelocity` 0,3 s dans la direction de
-  `MoveDirection`, ou du regard à l'arrêt) et prévient le serveur
-  (`FireServer()`). `Dash.arreter()` fait `UnbindAction`.
-- **`src/server/Poussee.luau`** : `Poussee.demarrer()` **crée lui-même** le
-  `RemoteEvent` `Dash` dans `ReplicatedStorage` (rien à faire dans Studio).
-  À chaque dash reçu : le serveur **revérifie la recharge** (le client peut
-  tricher), puis surveille pendant 0,3 s, à chaque `Heartbeat`, les
-  adversaires à moins de 5 studs de l'auteur ; chacun touché reçoit **une
-  seule** poussée (`LinearVelocity` 70 studs/s pendant 0,35 s), dans la
-  direction auteur → cible, à plat.
-- Branchement : côté client, `Dash.demarrer()` seulement en manche 4 ; côté
-  serveur, `Poussee.demarrer()` au lancement.
+### Le dash seul : un module client
+Première étape retenue (2027-01-01) : **seulement l'action de dash**, côté
+joueur. La poussée des autres (serveur) viendra plus tard.
 
-Réglages de départ, à calibrer en test : durée 0,3 s, vitesse du dash 48,
-recharge 3 s, rayon de choc 5 studs, poussée 70 studs/s pendant 0,35 s.
+**`src/client/Dash.luau`** (vérifié avec luau-lsp en `--!strict` et selene) :
+- `Dash.demarrer()` relie `Espace`, `A` de la manette et un bouton tactile
+  (`BindAction` avec `true`, titre posé par `SetTitle`) ;
+- à l'appui : vérifie la recharge avec `os.clock()`, puis pose une
+  `LinearVelocity` 0,3 s sur la racine, dans la direction de `MoveDirection`
+  (ou du regard à l'arrêt), à plat ;
+- `Dash.arreter()` fait `UnbindAction` (fin de manche) ;
+- noms des pièces lus dans `Constantes` (`NOM_ROOTPART_PERSONNAGE`,
+  `NOM_HUMANOID`).
+- Branchement : `Dash.demarrer()` dans `GestionnaireJeu.client.luau`,
+  seulement en manche 4.
+
+Réglages de départ : durée 0,3 s, vitesse 48 studs/s, recharge 3 s.
+
+Version du projet (`src/client/Modules/Dash.luau`, 2027-01-01) : direction =
+regard du personnage (`LookVector` ramené à l'horizontale), `LinearVelocity`
+en **mode `Plane`** (axes X et Z du monde, `RelativeTo = World`) pendant
+`DUREE_PROPULSION` = 0,3 s à `VITESSE_PROPULSION` = 48 studs/s ; la gravité
+continue d'agir. Recharge 1,5 s. Distance parcourue ≈ vitesse × durée
+(48 × 0,3 ≈ 14 studs) : c'est ce couple qu'on règle.
+
+**Mettre le dash dans `ReglagesPersonnage.luau` ?** Les **fonctions**, non ;
+les **réglages**, oui.
+- `ReglagesPersonnage` lit les réglages de la manche et les **applique sur le
+  serveur** (`WalkSpeed`, saut). Le dash **lit les touches du joueur**
+  (`ContextActionService`) et n'existe que **sur le client** (`LocalPlayer`,
+  vaut `nil` sur le serveur). Deux rôles et deux côtés différents : les
+  mélanger ferait un module dont une moitié ne marche que d'un côté.
+- En revanche, **les réglages du dash sont des réglages de personnage par
+  manche** : ils vont bien dans `ReglagesPersonnage`. Par exemple, attributs
+  `DashActif` (booléen), `DureeDash`, `VitesseDash`, `RechargeDash` dans le
+  dossier `ReglagesPersonnage` de chaque map, avec leurs valeurs par défaut
+  dans `Constantes.DEFAUTS_REGLAGES_PERSONNAGE` (`DashActif = false`), et des
+  fonctions `obtenirDashActif()`… Le module étant dans `Shared`, le client
+  peut le lire. Dans `GestionnaireJeu.client.luau` :
+  ```lua
+  if ReglagesPersonnage.obtenirDashActif() then
+  	Dash.demarrer()
+  end
+  ```
+  Plus besoin d'écrire « manche 4 » dans le code : c'est la scène qui dit
+  quelle manche a le dash.
+
+Pour plus tard (collisions) : un `RemoteEvent` pour prévenir le serveur, qui
+revérifie la recharge et pose la poussée sur les cibles proches (étape 3
+ci-dessus).
 
 ### Tester à plusieurs dans Studio
 Onglet **Test** → **Clients et serveurs (Clients and Servers)**, choisir
@@ -3791,7 +3892,7 @@ rojo sourcemap default.project.json --output sourcemap.json
 - `globalTypes.d.luau` : la description de toutes les classes Roblox
   (`Part`, `Humanoid`…), pour que luau-lsp les connaisse.
 - `sourcemap.json` : le plan « fichier du PC → objet de Studio » de Rojo,
-  pour que luau-lsp comprenne `script.Parent.Cameras.CameraFixe` ou
+  pour que luau-lsp comprenne `script.Parent.Modules.Cameras.CameraFixe` ou
   `ReplicatedStorage.Shared.ConfigManche`. À régénérer quand on ajoute ou
   renomme un fichier.
 
@@ -4120,5 +4221,12 @@ Dans un éditeur (VS Code) : extensions *Luau Language Server* et *selene*, pour
 | Le comportement assis vient-il de la WeldConstraint ?            | Partie 15    |
 | Retrouver le déplacement avec le personnage attaché à l'auto     | Partie 15    |
 | Manche 4 sans auto-tamponneuse : dash avec temps de recharge     | Partie 15    |
-| Le script complet du dash (client + serveur)                     | Partie 15    |
+| Le script du dash seul, côté joueur                              | Partie 15    |
 | rbx_check signale `BasePart:BasePart` sur un paramètre typé     | Partie 16    |
+| Mettre les fonctions du dash dans ReglagesPersonnage.luau ?     | Partie 15    |
+| Comment dit-on « module » en anglais ?                           | Partie 8     |
+| Relecture d'activerDash : table nil, 0 est vrai, ordre de main  | Partie 11    |
+| Manche 4 ne charge plus, message ContentId 203785492 : pourquoi ? | Partie 12    |
+| Différence entre AssemblyLinearVelocity et LinearVelocity        | Partie 15    |
+| LinearVelocity : côté client ou côté serveur ?                   | Partie 15    |
+| Dash.luau passé en LinearVelocity mode Plane                     | Partie 15    |

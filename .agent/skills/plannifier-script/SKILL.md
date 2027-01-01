@@ -59,5 +59,4 @@ Points à respecter :
 
 ## Après la validation
 
-1. Lancer la commande `/compact` en laissant une note indiquant que **l'implémentation qui suit doit se référer au plan** écrit dans `.agent/plan/<NomDuScript>.md`.
-2. Ensuite appeler le skill `script-orchestrateur` (`.agent/skills/script-orchestrateur/SKILL.md`) et écrire le script en suivant le plan validé.
+Appeler le skill `script-orchestrateur` (`.agent/skills/script-orchestrateur/SKILL.md`) et écrire le script en suivant le plan validé (`.agent/plan/<NomDuScript>.md`).

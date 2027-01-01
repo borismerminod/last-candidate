@@ -16,6 +16,8 @@ Constantes.TYPE_CAMERA_FIXE = "Fixe"
 Constantes.TYPE_CAMERA_MOBILE = "Mobile"
 Constantes.ATTRIBUT_REPERE_CAMERA = "RepereCamera"
 
+Constantes.ATTRIBUT_UTILISER_DASH = "UtiliserDash"
+
 Constantes.ATTRIBUT_DIRECTION_GAUCHE_DROITE = "DirectionGaucheDroite"
 Constantes.ATTRIBUT_DIRECTION_AVANT_ARRIERE = "DirectionAvantArriere"
 

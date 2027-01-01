@@ -4,11 +4,12 @@ local Players: Players = game:GetService("Players")
 local ReplicatedStorage: ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService: RunService = game:GetService("RunService")
 
-local CameraFixe = require(script.Parent.Cameras.CameraFixe)
-local CameraMobile = require(script.Parent.Cameras.CameraMobile)
+local CameraFixe = require(script.Parent.Modules.Cameras.CameraFixe)
+local CameraMobile = require(script.Parent.Modules.Cameras.CameraMobile)
 local ConfigManche = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ConfigManche"))
 local Constantes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constantes"))
-local GestionGUI = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GestionGUI"))
+local Dash = require(script.Parent.Modules.Dash)
+local GestionGUI = require(script.Parent.Modules.GestionGUI)
 
 -- Types des modules caméra (exportés par chaque module avec typeof)
 type CameraFixe = CameraFixe.CameraFixe
@@ -141,9 +142,22 @@ local function bloquerDeplacement(): ()
 	end
 end
 
+local function activerDash(): ()
+	local attributs: {[string]: any}? = ConfigManche.chargerConfiguration(Constantes.NOM_REGLAGES_PERSONNAGE)
+	if attributs == nil then
+		return
+	end
+
+	local utiliserDash: any = attributs[Constantes.ATTRIBUT_UTILISER_DASH]
+	if utiliserDash == true then
+		Dash.demarrer(joueur)
+	end
+end 
+
 local function main(): ()
 	chargerCamera()
 	surArriveeJoueur()
+	activerDash()
 	RunService.PostSimulation:Connect(bloquerDeplacement)
 end
 

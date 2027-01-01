@@ -52,5 +52,4 @@ Format du fichier de plan :
 
 ## Après la validation
 
-1. Lancer la commande `/compact` en laissant une note indiquant que **l'implémentation qui suit doit se référer au plan** écrit dans `.agent/plan/<NomDuModule>.md`.
-2. Ensuite appeler le skill `module-luau` (`.agent/skills/module-luau/SKILL.md`) et écrire le module en suivant le plan validé.
+Appeler le skill `module-luau` (`.agent/skills/module-luau/SKILL.md`) et écrire le module en suivant le plan validé (`.agent/plan/<NomDuModule>.md`).

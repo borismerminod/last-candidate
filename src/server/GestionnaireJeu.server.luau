@@ -6,7 +6,7 @@ local ServerStorage: ServerStorage = game:GetService("ServerStorage")
 
 local ConfigManche = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ConfigManche"))
 local Constantes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constantes"))
-local ReglagesPersonnage = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ReglagesPersonnage"))
+local ReglagesPersonnageServeur = require(script.Parent.Modules.ReglagesPersonnageServeur)
 
 
 local function chargerManche(): ()
@@ -32,7 +32,7 @@ local function chargerManche(): ()
 end
 
 local function appliquerReglages(personnage: Model): ()
-	ReglagesPersonnage.appliquer(personnage)
+	ReglagesPersonnageServeur.appliquer(personnage)
 end
 
 local function surArriveeJoueur(joueur: Player): ()

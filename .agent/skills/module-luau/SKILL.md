@@ -6,7 +6,7 @@ user-invocable: true
 
 # Écrire un module Luau
 
-Ce skill décrit comment écrire un module Luau dans ce projet. Le modèle de référence est `src/client/Cameras/CameraFixe.luau`.
+Ce skill décrit comment écrire un module Luau dans ce projet. Le modèle de référence est `src/client/Modules/Cameras/CameraFixe.luau`.
 
 ## Conditions préalables obligatoires
 
@@ -79,5 +79,4 @@ Points à respecter :
 
 Une fois le module écrit et validé par `rbx_check` et `rbx_verifier` :
 
-1. Lancer la commande `/compact` en laissant une note indiquant que **l'étape qui suit est l'application du skill `commenter-code` au module `src/shared/<NomDuModule>.luau`** (cette commande est tapée par l'utilisateur ; la lui demander).
-2. Ensuite appeler le skill `commenter-code` (`.agent/skills/commenter-code/SKILL.md`) en lui indiquant précisément quel module commenter (`src/shared/<NomDuModule>.luau`).
+Appeler le skill `commenter-code` (`.agent/skills/commenter-code/SKILL.md`) en lui indiquant précisément quel module commenter (`src/shared/<NomDuModule>.luau`).
